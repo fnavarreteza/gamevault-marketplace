@@ -190,6 +190,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Multi-store directory: publicly readable, admin-only writable
+    match /stores/{storeId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Store settings (e.g. default currency USD/CLP & exchange rate): publicly readable, admin-only writable
     match /settings/{docId} {
       allow read: if true;

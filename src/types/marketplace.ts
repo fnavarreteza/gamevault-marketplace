@@ -10,6 +10,15 @@ export interface Category {
   active: boolean;
 }
 
+export interface Store {
+  id: string; // e.g. "maso-games-central"
+  name: string;
+  description?: string;
+  location?: string;
+  active: boolean;
+  createdAt: number;
+}
+
 export interface StoreSettings {
   defaultCurrency: CurrencyCode;
   usdToClpRate: number; // e.g. 950 CLP per 1 USD
@@ -60,6 +69,8 @@ export interface Listing {
   listingType: ListingType;
   status: ListingStatus;
   sellerId: string;
+  storeId?: string;
+  storeName?: string;
 
   // Direct Sale (BUY_NOW) fields
   price?: number;
@@ -134,6 +145,7 @@ export interface Order {
 
 export interface MarketplaceFilters {
   search: string;
+  storeId: string | 'ALL';
   platform: Platform | 'ALL';
   listingType: ListingType | 'ALL';
   condition: ItemCondition | 'ALL';
@@ -158,6 +170,17 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'RETRO_CLASSIC', name: { en: 'Retro / Classic', es: 'Retro / Clásico' }, order: 4, active: true },
   { id: 'PC', name: { en: 'PC Gaming', es: 'PC Gaming' }, order: 5, active: true },
   { id: 'ACCESSORIES', name: { en: 'Accessories', es: 'Accesorios' }, order: 6, active: true },
+];
+
+export const DEFAULT_STORES: Store[] = [
+  {
+    id: 'maso-games-central',
+    name: 'Maso games Central',
+    location: 'Santiago, Chile',
+    description: 'Tienda principal oficial de Maso games',
+    active: true,
+    createdAt: 0,
+  },
 ];
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {

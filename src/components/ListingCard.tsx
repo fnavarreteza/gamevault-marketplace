@@ -16,7 +16,7 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, locale }: ListingCardProps) {
   const dict = getDictionary(locale);
-  const { formatPrice, getCategoryLabel } = useStoreConfig();
+  const { formatPrice, getCategoryLabel, getStoreName } = useStoreConfig();
   const title = getLocalizedText(listing.title, locale);
   const isAuction = listing.listingType === 'AUCTION';
   const bidCount = listing.bidCount ?? 0;
@@ -85,6 +85,9 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
       {/* Content */}
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
+          <p className="mb-1 text-[11px] font-semibold text-red-400">
+            {listing.storeName || getStoreName(listing.storeId)}
+          </p>
           <h3 className="line-clamp-2 text-sm font-semibold text-white group-hover:text-red-300 transition">
             {title}
           </h3>

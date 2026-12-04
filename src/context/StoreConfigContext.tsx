@@ -6,13 +6,16 @@ import { formatCurrency } from '@/lib/format';
 import {
   subscribeToCategories,
   subscribeToStoreSettings,
+  subscribeToStores,
 } from '@/lib/services/store-config';
 import {
   Category,
   CurrencyCode,
   DEFAULT_CATEGORIES,
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_STORES,
   Locale,
+  Store,
   StoreSettings,
   ThemeMode,
 } from '@/types/marketplace';
@@ -23,6 +26,8 @@ const THEME_STORAGE_KEY = 'MASO_GAMES_THEME';
 interface StoreConfigContextValue {
   categories: Category[];
   activeCategories: Category[];
+  stores: Store[];
+  activeStores: Store[];
   settings: StoreSettings;
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
@@ -31,11 +36,14 @@ interface StoreConfigContextValue {
   toggleTheme: () => void;
   formatPrice: (amountUsd: number, locale: Locale) => string;
   getCategoryLabel: (categoryId: string, locale: Locale) => string;
+  getStoreName: (storeId?: string | null) => string;
 }
 
 const StoreConfigContext = createContext<StoreConfigContextValue>({
   categories: DEFAULT_CATEGORIES,
   activeCategories: DEFAULT_CATEGORIES,
+  stores: DEFAULT_STORES,
+  activeStores: DEFAULT_STORES,
   settings: DEFAULT_STORE_SETTINGS,
   currency: 'CLP',
   setCurrency: () => {},
@@ -44,10 +52,12 @@ const StoreConfigContext = createContext<StoreConfigContextValue>({
   toggleTheme: () => {},
   formatPrice: (amount, locale) => formatCurrency(amount, locale),
   getCategoryLabel: (id) => id,
+  getStoreName: () => DEFAULT_STORES[0].name,
 });
 
 export function StoreConfigProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [stores, setStores] = useState<Store[]>(DEFAULT_STORES);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [currency, setCurrencyState] = useState<CurrencyCode>('CLP');
   const [userOverrodeCurrency, setUserOverrodeCurrency] = useState(false);
@@ -77,6 +87,7 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     const unsubCats = subscribeToCategories(setCategories);
+    const unsubStores = subscribeToStores(setStores);
     const unsubSettings = subscribeToStoreSettings((next) => {
       setSettings(next);
       if (!userOverrodeCurrency) {
@@ -88,6 +99,7 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
     });
     return () => {
       unsubCats();
+      unsubStores();
       unsubSettings();
     };
   }, [userOverrodeCurrency, userOverrodeTheme]);
@@ -115,6 +127,7 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
 
   const activeCategories = categories.filter((c) => c.active);
+  const activeStores = stores.filter((s) => s.active);
 
   const formatPrice = (amountClp: number, locale: Locale = 'es') =>
     formatCurrency(amountClp, locale);
@@ -127,11 +140,19 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
     return categoryId.replace(/_/g, ' ');
   };
 
+  const getStoreName = (storeId?: string | null) => {
+    if (!storeId) return stores[0]?.name ?? DEFAULT_STORES[0].name;
+    const found = stores.find((s) => s.id === storeId);
+    return found?.name ?? stores[0]?.name ?? DEFAULT_STORES[0].name;
+  };
+
   return (
     <StoreConfigContext.Provider
       value={{
         categories,
         activeCategories,
+        stores,
+        activeStores,
         settings,
         currency,
         setCurrency,
@@ -140,6 +161,7 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
         toggleTheme,
         formatPrice,
         getCategoryLabel,
+        getStoreName,
       }}
     >
       {children}

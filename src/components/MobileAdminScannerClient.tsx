@@ -61,7 +61,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const t = dict.mobileScanner;
   const { user, isAdmin, isConfigured, loading } = useAuth();
-  const { categories, settings, formatPrice } = useStoreConfig();
+  const { categories, activeStores, settings, formatPrice } = useStoreConfig();
   const usdToClp = settings.usdToClpRate || 950;
   const toClp = (usd: number) => Math.round((usd * usdToClp) / 100) * 100;
 
@@ -85,13 +85,13 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const [pcSearchedOnce, setPcSearchedOnce] = useState(false);
   const [pcNotice, setPcNotice] = useState<string | null>(null);
 
-  // Step 3: Listing form fields
+  // Step 3: Listing form fields (Spanish-only + Store assignment)
   const [listingType, setListingType] = useState<ListingType>('BUY_NOW');
-  const [titleEn, setTitleEn] = useState('');
+  const [storeId, setStoreId] = useState<string>(
+    activeStores[0]?.id ?? 'maso-games-central'
+  );
   const [titleEs, setTitleEs] = useState('');
-  const [descEn, setDescEn] = useState('');
   const [descEs, setDescEs] = useState('');
-  const [accEn, setAccEn] = useState('');
   const [accEs, setAccEs] = useState('');
   const [platform, setPlatform] = useState<Platform>('NINTENDO_SWITCH');
   const [condition, setCondition] = useState<ItemCondition>('USED_LIKE_NEW');
@@ -256,12 +256,11 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         return;
       }
 
-      if (data.title?.en) setTitleEn(data.title.en);
-      if (data.title?.es) setTitleEs(data.title.es);
-      if (data.description?.en) setDescEn(data.description.en);
-      if (data.description?.es) setDescEs(data.description.es);
-      if (data.includedAccessories?.en) setAccEn(data.includedAccessories.en);
-      if (data.includedAccessories?.es) setAccEs(data.includedAccessories.es);
+      if (data.title?.es || data.title?.en) setTitleEs(data.title.es || data.title.en || '');
+      if (data.description?.es || data.description?.en)
+        setDescEs(data.description.es || data.description.en || '');
+      if (data.includedAccessories?.es || data.includedAccessories?.en)
+        setAccEs(data.includedAccessories.es || data.includedAccessories.en || '');
       if (data.platform) setPlatform(data.platform);
       if (data.condition) setCondition(data.condition);
       if (data.region) setRegion(data.region);
@@ -298,8 +297,8 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
     e.preventDefault();
     setError(null);
 
-    if (!titleEn.trim() && !titleEs.trim()) {
-      setError(dict.errors.atLeastOneTitle);
+    if (!titleEs.trim()) {
+      setError('Ingresa un título para el artículo.');
       return;
     }
 
@@ -313,10 +312,13 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         );
       }
 
+      const selectedStore =
+        activeStores.find((s) => s.id === storeId) ?? activeStores[0];
+
       const basePayload = {
-        title: { en: titleEn.trim(), es: titleEs.trim() },
-        description: { en: descEn.trim(), es: descEs.trim() },
-        includedAccessories: { en: accEn.trim(), es: accEs.trim() },
+        title: { es: titleEs.trim(), en: titleEs.trim() },
+        description: { es: descEs.trim(), en: descEs.trim() },
+        includedAccessories: { es: accEs.trim(), en: accEs.trim() },
         platform,
         region,
         condition,
@@ -324,6 +326,8 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         listingType,
         status: 'ACTIVE' as const,
         sellerId: user?.uid ?? 'admin',
+        storeId: selectedStore?.id ?? 'maso-games-central',
+        storeName: selectedStore?.name ?? 'Maso games Central',
       };
 
       const specificPayload =
@@ -370,11 +374,8 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
     setPcResults([]);
     setPcSearchUrl(null);
     setPcSearchedOnce(false);
-    setTitleEn('');
     setTitleEs('');
-    setDescEn('');
     setDescEs('');
-    setAccEn('');
     setAccEs('');
     setPublishedId(null);
     setError(null);
@@ -895,75 +896,64 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
           </div>
         </div>
 
-        {/* Bilingual Titles & Descriptions */}
+        {/* Store Assignment (Required) */}
+        <div>
+          <label className="mb-1 block text-xs font-semibold text-slate-300">
+            Tienda *
+          </label>
+          <select
+            required
+            value={storeId}
+            onChange={(e) => setStoreId(e.target.value)}
+            className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
+          >
+            {activeStores.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+                {st.location ? ` (${st.location})` : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Spanish-only Title, Description & Accessories */}
         <div className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              {dict.admin.formTitleEn}
+              Título del Artículo *
             </label>
             <input
-              type="text"
-              value={titleEn}
-              onChange={(e) => setTitleEn(e.target.value)}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              {dict.admin.formTitleEs}
-            </label>
-            <input
+              required
               type="text"
               value={titleEs}
               onChange={(e) => setTitleEs(e.target.value)}
+              placeholder="ej. Super Mario 64 (N64) Completo en Caja"
               className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              {dict.admin.formDescEn}
+              Descripción
             </label>
             <textarea
-              rows={3}
-              value={descEn}
-              onChange={(e) => setDescEn(e.target.value)}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              {dict.admin.formDescEs}
-            </label>
-            <textarea
-              rows={3}
+              rows={4}
               value={descEs}
               onChange={(e) => setDescEs(e.target.value)}
+              placeholder="Detalles del juego, estado físico, edición..."
               className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white"
             />
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                {dict.admin.formAccEn}
-              </label>
-              <input
-                type="text"
-                value={accEn}
-                onChange={(e) => setAccEn(e.target.value)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-2.5 py-2 text-xs text-white"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-slate-300">
-                {dict.admin.formAccEs}
-              </label>
-              <input
-                type="text"
-                value={accEs}
-                onChange={(e) => setAccEs(e.target.value)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-2.5 py-2 text-xs text-white"
-              />
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-300">
+              Accesorios Incluidos
+            </label>
+            <input
+              type="text"
+              value={accEs}
+              onChange={(e) => setAccEs(e.target.value)}
+              placeholder="ej. Caja original, cartucho, manual"
+              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white"
+            />
           </div>
         </div>
 

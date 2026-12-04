@@ -20,7 +20,7 @@ export function ProductDetailClient({
   locale: Locale;
 }) {
   const dict = getDictionary(locale);
-  const { getCategoryLabel } = useStoreConfig();
+  const { getCategoryLabel, getStoreName } = useStoreConfig();
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -146,6 +146,9 @@ export function ProductDetailClient({
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
               <span className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
+                {listing.storeName || getStoreName(listing.storeId)}
+              </span>
+              <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-semibold text-slate-200">
                 {getCategoryLabel(listing.platform, locale)}
               </span>
               <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-medium text-slate-200">

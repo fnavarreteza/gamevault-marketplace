@@ -13,6 +13,8 @@ import {
   Category,
   DEFAULT_CATEGORIES,
   DEFAULT_STORE_SETTINGS,
+  DEFAULT_STORES,
+  Store,
   StoreSettings,
 } from '@/types/marketplace';
 
@@ -118,4 +120,60 @@ export async function updateStoreSettings(settings: StoreSettings): Promise<void
     usdToClpRate: Math.max(1, Number(settings.usdToClpRate) || 950),
     defaultTheme: settings.defaultTheme === 'light' ? 'light' : 'dark',
   });
+}
+
+export function subscribeToStores(
+  callback: (stores: Store[]) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured || !db) {
+    callback(DEFAULT_STORES);
+    return () => {};
+  }
+
+  const q = query(collection(db, 'stores'), orderBy('createdAt', 'asc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      if (snap.empty) {
+        callback(DEFAULT_STORES);
+        return;
+      }
+      const list: Store[] = snap.docs.map((d) => ({
+        ...(d.data() as Omit<Store, 'id'>),
+        id: d.id,
+      }));
+      callback(list);
+    },
+    (err) => {
+      console.error('Error subscribing to stores:', err);
+      callback(DEFAULT_STORES);
+    }
+  );
+}
+
+export async function saveStore(store: Omit<Store, 'createdAt'> & { createdAt?: number }): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  const cleanId = store.id
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (!cleanId) throw new Error('INVALID_STORE_ID');
+
+  await setDoc(doc(db, 'stores', cleanId), {
+    name: store.name.trim(),
+    location: (store.location || '').trim(),
+    description: (store.description || '').trim(),
+    active: Boolean(store.active),
+    createdAt: store.createdAt ?? Date.now(),
+  });
+}
+
+export async function deleteStore(storeId: string): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  await deleteDoc(doc(db, 'stores', storeId));
 }

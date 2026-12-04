@@ -31,6 +31,7 @@ import { CountdownTimer } from './CountdownTimer';
 import { AdminCategoriesSettingsPanel } from './AdminCategoriesSettingsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { AdminAuctionSchedulerPanel } from './AdminAuctionSchedulerPanel';
+import { AdminStoresPanel } from './AdminStoresPanel';
 
 type AdminTab =
   | 'active'
@@ -38,13 +39,14 @@ type AdminTab =
   | 'scheduler'
   | 'ended_auctions'
   | 'orders'
+  | 'stores'
   | 'settings'
   | 'admins';
 
 export function AdminDashboardClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const { user, isAdmin, loading } = useAuth();
-  const { formatPrice, getCategoryLabel } = useStoreConfig();
+  const { formatPrice, getCategoryLabel, getStoreName } = useStoreConfig();
   const [listings, setListings] = useState<Listing[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeTab, setActiveTab] = useState<AdminTab>('active');
@@ -234,14 +236,9 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
               `${dict.admin.tabEndedAuctions} (${endedAuctions.length})`,
             ],
             ['orders', `${dict.admin.tabOrders} (${orders.length})`],
-            [
-              'settings',
-              locale === 'es' ? 'Categorías y Moneda' : 'Categories & Currency',
-            ],
-            [
-              'admins',
-              locale === 'es' ? 'Administradores' : 'Admins',
-            ],
+            ['stores', 'Tiendas'],
+            ['settings', 'Categorías y Ajustes'],
+            ['admins', 'Administradores'],
           ] as [AdminTab, string][]
         ).map(([tab, label]) => (
           <button
@@ -260,7 +257,9 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'settings' ? (
+      {activeTab === 'stores' ? (
+        <AdminStoresPanel listings={listings} />
+      ) : activeTab === 'settings' ? (
         <AdminCategoriesSettingsPanel locale={locale} />
       ) : activeTab === 'admins' ? (
         <AdminUsersPanel locale={locale} />
@@ -296,7 +295,8 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                         {dict.listingTypes[item.listingType]}
                       </span>
                       <span className="text-xs text-slate-400">
-                        {getCategoryLabel(item.platform, locale)}
+                        {getCategoryLabel(item.platform, locale)} •{' '}
+                        {item.storeName || getStoreName(item.storeId)}
                       </span>
                     </div>
                     <Link

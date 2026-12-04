@@ -40,19 +40,23 @@ export function ListingFormModal({
   onClose,
 }: ListingFormModalProps) {
   const dict = getDictionary(locale);
-  const { categories } = useStoreConfig();
+  const { categories, activeStores } = useStoreConfig();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isEdit = Boolean(initialListing);
 
-  const [titleEn, setTitleEn] = useState(initialListing?.title.en ?? '');
-  const [titleEs, setTitleEs] = useState(initialListing?.title.es ?? '');
-  const [descEn, setDescEn] = useState(initialListing?.description.en ?? '');
-  const [descEs, setDescEs] = useState(initialListing?.description.es ?? '');
-  const [accEn, setAccEn] = useState(
-    initialListing?.includedAccessories.en ?? ''
+  const [storeId, setStoreId] = useState(
+    initialListing?.storeId ?? activeStores[0]?.id ?? 'maso-games-central'
+  );
+  const [titleEs, setTitleEs] = useState(
+    initialListing?.title.es || initialListing?.title.en || ''
+  );
+  const [descEs, setDescEs] = useState(
+    initialListing?.description.es || initialListing?.description.en || ''
   );
   const [accEs, setAccEs] = useState(
-    initialListing?.includedAccessories.es ?? ''
+    initialListing?.includedAccessories.es ||
+      initialListing?.includedAccessories.en ||
+      ''
   );
 
   const [platform, setPlatform] = useState<Platform>(
@@ -147,17 +151,20 @@ export function ListingFormModal({
     e.preventDefault();
     setError(null);
 
-    if (!titleEn.trim() && !titleEs.trim()) {
-      setError(dict.errors.atLeastOneTitle);
+    if (!titleEs.trim()) {
+      setError('Por favor ingresa un título para el anuncio.');
       return;
     }
 
     setSaving(true);
     try {
+      const selectedStore =
+        activeStores.find((s) => s.id === storeId) ?? activeStores[0];
+
       const basePayload = {
-        title: { en: titleEn.trim(), es: titleEs.trim() },
-        description: { en: descEn.trim(), es: descEs.trim() },
-        includedAccessories: { en: accEn.trim(), es: accEs.trim() },
+        title: { es: titleEs.trim(), en: titleEs.trim() },
+        description: { es: descEs.trim(), en: descEs.trim() },
+        includedAccessories: { es: accEs.trim(), en: accEs.trim() },
         platform,
         region,
         condition,
@@ -165,6 +172,8 @@ export function ListingFormModal({
         listingType,
         status: initialListing?.status ?? ('ACTIVE' as const),
         sellerId,
+        storeId: selectedStore?.id ?? 'maso-games-central',
+        storeName: selectedStore?.name ?? 'Maso games Central',
       };
 
       const typeSpecificPayload =
@@ -263,84 +272,62 @@ export function ListingFormModal({
             </div>
           </div>
 
-          {/* Bilingual Title & Description */}
+          {/* Store Assignment + Spanish-only Title, Description & Accessories */}
           <div className="space-y-4 rounded-xl border border-vault-border bg-vault-bg/60 p-4">
-            <p className="text-xs text-red-300">
-              {dict.admin.formBilingualHint}
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formTitleEn}
-                </label>
-                <input
-                  type="text"
-                  value={titleEn}
-                  onChange={(e) => setTitleEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formTitleEs}
-                </label>
-                <input
-                  type="text"
-                  value={titleEs}
-                  onChange={(e) => setTitleEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-300">
+                Tienda *
+              </label>
+              <select
+                required
+                value={storeId}
+                onChange={(e) => setStoreId(e.target.value)}
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
+              >
+                {activeStores.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                    {st.location ? ` (${st.location})` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formDescEn}
-                </label>
-                <textarea
-                  rows={3}
-                  value={descEn}
-                  onChange={(e) => setDescEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formDescEs}
-                </label>
-                <textarea
-                  rows={3}
-                  value={descEs}
-                  onChange={(e) => setDescEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Título del Artículo *
+              </label>
+              <input
+                required
+                type="text"
+                value={titleEs}
+                onChange={(e) => setTitleEs(e.target.value)}
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+              />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formAccEn}
-                </label>
-                <input
-                  type="text"
-                  value={accEn}
-                  onChange={(e) => setAccEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  {dict.admin.formAccEs}
-                </label>
-                <input
-                  type="text"
-                  value={accEs}
-                  onChange={(e) => setAccEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-                />
-              </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Descripción
+              </label>
+              <textarea
+                rows={4}
+                value={descEs}
+                onChange={(e) => setDescEs(e.target.value)}
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                Accesorios Incluidos
+              </label>
+              <input
+                type="text"
+                value={accEs}
+                onChange={(e) => setAccEs(e.target.value)}
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+              />
             </div>
           </div>
 

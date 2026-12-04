@@ -28,6 +28,7 @@ import { ListingCard } from './ListingCard';
 
 const INITIAL_FILTERS: MarketplaceFilters = {
   search: '',
+  storeId: 'ALL',
   platform: 'ALL',
   listingType: 'ALL',
   condition: 'ALL',
@@ -38,7 +39,7 @@ const INITIAL_FILTERS: MarketplaceFilters = {
 
 export function StorefrontClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const { activeCategories, getCategoryLabel } = useStoreConfig();
+  const { activeCategories, activeStores, getCategoryLabel } = useStoreConfig();
   const searchParams = useSearchParams();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +75,12 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
     const active = listings.filter((item) => {
       if (item.status === 'DRAFT') return false;
 
+      if (
+        filters.storeId !== 'ALL' &&
+        (item.storeId || activeStores[0]?.id) !== filters.storeId
+      ) {
+        return false;
+      }
       if (filters.platform !== 'ALL' && item.platform !== filters.platform) {
         return false;
       }
@@ -152,6 +159,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
 
   const hasActiveFilters =
     filters.search !== '' ||
+    filters.storeId !== 'ALL' ||
     filters.platform !== 'ALL' ||
     filters.listingType !== 'ALL' ||
     filters.condition !== 'ALL' ||
@@ -253,7 +261,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
       <div className="mb-8 rounded-2xl border border-vault-border bg-vault-surface p-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
           {/* Search */}
-          <div className="relative md:col-span-4">
+          <div className="relative md:col-span-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -264,6 +272,25 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
               placeholder={dict.filters.searchPlaceholder}
               className="w-full rounded-xl border border-vault-border bg-vault-bg py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
             />
+          </div>
+
+          {/* Store Filter */}
+          <div className="md:col-span-2">
+            <select
+              value={filters.storeId}
+              onChange={(e) =>
+                setFilters((prev) => ({ ...prev, storeId: e.target.value }))
+              }
+              aria-label="Tienda"
+              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
+            >
+              <option value="ALL">Todas las Tiendas</option>
+              {activeStores.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Listing Type */}
@@ -308,7 +335,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
           </div>
 
           {/* Price Range */}
-          <div className="flex items-center gap-2 md:col-span-2">
+          <div className="flex items-center gap-2 md:col-span-1">
             <input
               type="number"
               min="0"

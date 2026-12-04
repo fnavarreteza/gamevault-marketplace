@@ -72,7 +72,32 @@ gcloud run deploy "${SERVICE_NAME}" \
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
 SERVICE_HOST="${SERVICE_URL#https://}"
 
-echo "==> [3/3] Verifying health endpoint: ${SERVICE_URL}/api/health"
+echo "==> [3/4] Authorizing '${SERVICE_HOST}' in Firebase Authentication..."
+ACCESS_TOKEN="$(gcloud auth print-access-token)"
+CURRENT_DOMAINS="$(curl -fsS \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "x-goog-user-project: ${PROJECT_ID}" \
+  "https://identitytoolkit.googleapis.com/admin/v2/projects/${PROJECT_ID}/config" \
+  | jq -c '.authorizedDomains // []' 2>/dev/null || echo '[]')"
+
+if echo "${CURRENT_DOMAINS}" | jq -e --arg host "${SERVICE_HOST}" 'index($host) != null' >/dev/null 2>&1; then
+  echo "    Domain '${SERVICE_HOST}' is already authorized."
+else
+  UPDATED_DOMAINS="$(echo "${CURRENT_DOMAINS}" | jq -c --arg host "${SERVICE_HOST}" '. + [$host] | unique')"
+  if curl -fsS -X PATCH \
+    -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+    -H "x-goog-user-project: ${PROJECT_ID}" \
+    -H "Content-Type: application/json" \
+    -d "{\"authorizedDomains\": ${UPDATED_DOMAINS}}" \
+    "https://identitytoolkit.googleapis.com/admin/v2/projects/${PROJECT_ID}/config?updateMask=authorizedDomains" >/dev/null 2>&1; then
+    echo "    ✅ Added '${SERVICE_HOST}' to Firebase Authorized Domains."
+  else
+    echo "    ⚠️  Could not auto-add domain via API. Add '${SERVICE_HOST}' manually in Firebase Console:"
+    echo "       https://console.firebase.google.com/project/${PROJECT_ID}/authentication/settings"
+  fi
+fi
+
+echo "==> [4/4] Verifying health endpoint: ${SERVICE_URL}/api/health"
 curl -fsS "${SERVICE_URL}/api/health"
 echo ""
 

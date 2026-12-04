@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env*.local
+service-account-key.json
+README.md
+DEPLOYMENT.md
+npm-debug.log*
+.DS_Store

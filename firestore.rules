@@ -1,0 +1,141 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Validates that a buyer's update to an ACTIVE AUCTION only mutates bid fields
+    // and enforces minimum bid increment + optional 2-minute anti-sniping extension.
+    function isValidAuctionBidUpdate() {
+      let old = resource.data;
+      let next = request.resource.data;
+      let changed = next.diff(old).affectedKeys();
+      let allowedKeys = [
+        'currentBid',
+        'bidCount',
+        'highestBidderId',
+        'highestBidderName',
+        'auctionEndTime',
+        'extensionCount',
+        'reserveMet',
+        'updatedAt'
+      ].toSet();
+
+      let oldCount = old.bidCount is int ? old.bidCount : 0;
+      let minRequired = oldCount > 0
+        ? old.currentBid + old.minBidIncrement
+        : old.startingBid;
+
+      let validEndTime =
+        next.auctionEndTime == old.auctionEndTime
+        || next.auctionEndTime == old.auctionEndTime + 120000;
+
+      return isSignedIn()
+        && old.listingType == 'AUCTION'
+        && old.status == 'ACTIVE'
+        && changed.hasOnly(allowedKeys)
+        && next.highestBidderId == request.auth.uid
+        && old.highestBidderId != request.auth.uid
+        && next.bidCount == oldCount + 1
+        && next.currentBid is number
+        && next.currentBid >= minRequired
+        && validEndTime;
+    }
+
+    // Validates a buyer's stock decrement during a Direct Sale (BUY_NOW) transaction.
+    function isValidBuyNowStockUpdate() {
+      let old = resource.data;
+      let next = request.resource.data;
+      let changed = next.diff(old).affectedKeys();
+      let allowedKeys = ['stock', 'status', 'updatedAt'].toSet();
+
+      return isSignedIn()
+        && old.listingType == 'BUY_NOW'
+        && old.status == 'ACTIVE'
+        && changed.hasOnly(allowedKeys)
+        && next.stock is int
+        && next.stock >= 0
+        && next.stock < old.stock
+        && (next.stock == 0 ? next.status == 'SOLD' : next.status == 'ACTIVE');
+    }
+
+    // Validates the winning bidder completing checkout on an ended auction.
+    function isValidAuctionCheckoutUpdate() {
+      let old = resource.data;
+      let next = request.resource.data;
+      let changed = next.diff(old).affectedKeys();
+      let allowedKeys = ['status', 'auctionOrderCreated', 'updatedAt'].toSet();
+
+      return isSignedIn()
+        && old.listingType == 'AUCTION'
+        && old.highestBidderId == request.auth.uid
+        && !(old.auctionOrderCreated == true)
+        && changed.hasOnly(allowedKeys)
+        && next.status == 'SOLD'
+        && next.auctionOrderCreated == true;
+    }
+
+    // Users collection: users can read/create their own profile, but cannot self-escalate to admin.
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'buyer';
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && request.auth.uid == userId
+            && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Listings collection
+    match /listings/{listingId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || isValidAuctionBidUpdate()
+        || isValidBuyNowStockUpdate()
+        || isValidAuctionCheckoutUpdate();
+
+      // Bids subcollection
+      match /bids/{bidId} {
+        allow read: if true;
+        allow create: if isSignedIn()
+          && request.resource.data.bidderId == request.auth.uid
+          && request.resource.data.listingId == listingId
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Collection group rule for Buyer Dashboard active bids query
+    match /{path=**}/bids/{bidId} {
+      allow read: if true;
+    }
+
+    // Orders collection
+    match /orders/{orderId} {
+      allow read: if isSignedIn()
+        && (resource.data.buyerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.buyerId == request.auth.uid
+        && request.resource.data.status == 'PAID'
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount > 0;
+      allow update, delete: if isAdmin();
+    }
+  }
+}

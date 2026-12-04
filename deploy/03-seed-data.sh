@@ -33,6 +33,8 @@ else
 fi
 
 echo "==> [2/2] Seeding 6 bilingual listings (3 Direct Sales, 3 Live Auctions) into Firestore..."
+# Pass a fresh gcloud OAuth token directly to avoid Cloud Shell GCE metadata ADC bugs
+export GCLOUD_ACCESS_TOKEN="$(gcloud auth print-access-token)"
 npm run seed
 
 echo ""

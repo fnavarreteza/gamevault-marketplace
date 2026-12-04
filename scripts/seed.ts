@@ -1,19 +1,34 @@
 /**
- * Seed script for GameVault Marketplace.
+ * Seed script for Maso games Marketplace.
  * Populates Firestore with 6 bilingual sample listings (3 Direct Sales, 3 Live Auctions)
  * plus initial anonymized bid history for the auctions.
  *
  * Usage:
- *   1. Authenticate via `gcloud auth application-default login`
- *      OR set `GOOGLE_APPLICATION_CREDENTIALS=./service-account-key.json`
- *   2. Ensure NEXT_PUBLIC_FIREBASE_PROJECT_ID is set in .env.local
- *   3. Run: `npm run seed`
+ *   1. In Google Cloud Shell: run `./deploy/03-seed-data.sh` (automatically passes GCLOUD_ACCESS_TOKEN)
+ *   2. Locally: set `GOOGLE_APPLICATION_CREDENTIALS=./service-account-key.json`
+ *      or run `GCLOUD_ACCESS_TOKEN=$(gcloud auth print-access-token) npm run seed`
  */
 
-import 'dotenv/config';
-import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
+import dotenv from 'dotenv';
+import { initializeApp, applicationDefault, getApps, Credential } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { buildSampleBids, buildSampleListings } from '../src/lib/sample-data';
+
+dotenv.config({ path: '.env.local' });
+dotenv.config();
+
+function getAdminCredential(): Credential {
+  const accessToken = process.env.GCLOUD_ACCESS_TOKEN?.trim();
+  if (accessToken) {
+    return {
+      getAccessToken: async () => ({
+        access_token: accessToken,
+        expires_in: 3600,
+      }),
+    };
+  }
+  return applicationDefault();
+}
 
 async function seed() {
   const projectId =
@@ -28,7 +43,7 @@ async function seed() {
 
   if (getApps().length === 0) {
     initializeApp({
-      credential: applicationDefault(),
+      credential: getAdminCredential(),
       projectId,
     });
   }

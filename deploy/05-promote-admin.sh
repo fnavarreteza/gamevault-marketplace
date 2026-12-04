@@ -36,16 +36,24 @@ if [[ -z "${PROJECT_ID}" ]]; then
 fi
 
 echo "==> Promoting '${IDENTIFIER}' to admin in project '${PROJECT_ID}'..."
+GCLOUD_ACCESS_TOKEN="$(gcloud auth print-access-token)"
 
-PROJECT_ID="${PROJECT_ID}" IDENTIFIER="${IDENTIFIER}" npx --yes tsx -e '
+GCLOUD_ACCESS_TOKEN="${GCLOUD_ACCESS_TOKEN}" PROJECT_ID="${PROJECT_ID}" IDENTIFIER="${IDENTIFIER}" npx --yes tsx -e '
 import { initializeApp, applicationDefault, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 
 async function run() {
   const projectId = process.env.PROJECT_ID!;
   const identifier = process.env.IDENTIFIER!;
+  const token = process.env.GCLOUD_ACCESS_TOKEN?.trim();
+
   if (getApps().length === 0) {
-    initializeApp({ credential: applicationDefault(), projectId });
+    initializeApp({
+      credential: token
+        ? { getAccessToken: async () => ({ access_token: token, expires_in: 3600 }) }
+        : applicationDefault(),
+      projectId,
+    });
   }
   const db = getFirestore();
   let docRef = db.collection("users").doc(identifier);

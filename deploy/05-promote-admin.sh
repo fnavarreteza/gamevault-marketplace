@@ -3,7 +3,11 @@ set -euo pipefail
 
 # ==============================================================================
 # Step 5 (Helper): Promote a Registered User to Admin Role in Firestore
+# Uses the Firestore REST API + gcloud access token (works natively in Cloud Shell
+# without needing a service account key or firebase-admin gRPC credentials).
+#
 # Usage: ./deploy/05-promote-admin.sh user@example.com
+#    or: ./deploy/05-promote-admin.sh <firebase-uid>
 # ==============================================================================
 
 if [[ $# -lt 1 ]]; then
@@ -20,12 +24,10 @@ if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
   source "${SCRIPT_DIR}/config.env"
 fi
 
-cd "${ROOT_DIR}"
-
-if [[ -f ".env.local" ]]; then
+if [[ -f "${ROOT_DIR}/.env.local" ]]; then
   set -a
   # shellcheck disable=SC1091
-  source .env.local
+  source "${ROOT_DIR}/.env.local"
   set +a
 fi
 
@@ -35,41 +37,58 @@ if [[ -z "${PROJECT_ID}" ]]; then
   exit 1
 fi
 
-echo "==> Promoting '${IDENTIFIER}' to admin in project '${PROJECT_ID}'..."
-GCLOUD_ACCESS_TOKEN="$(gcloud auth print-access-token)"
+ACCESS_TOKEN="$(gcloud auth print-access-token)"
+BASE_URL="https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents"
 
-GCLOUD_ACCESS_TOKEN="${GCLOUD_ACCESS_TOKEN}" PROJECT_ID="${PROJECT_ID}" IDENTIFIER="${IDENTIFIER}" npx --yes tsx -e '
-import { initializeApp, applicationDefault, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+echo "==> Looking up '${IDENTIFIER}' in Firestore users collection (project: ${PROJECT_ID})..."
 
-async function run() {
-  const projectId = process.env.PROJECT_ID!;
-  const identifier = process.env.IDENTIFIER!;
-  const token = process.env.GCLOUD_ACCESS_TOKEN?.trim();
+# 1. Try direct lookup by UID first
+DOC_NAME=""
+HTTP_CODE="$(curl -s -o /dev/null -w "%{http_code}" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  "${BASE_URL}/users/${IDENTIFIER}")"
 
-  if (getApps().length === 0) {
-    initializeApp({
-      credential: token
-        ? { getAccessToken: async () => ({ access_token: token, expires_in: 3600 }) }
-        : applicationDefault(),
-      projectId,
-    });
-  }
-  const db = getFirestore();
-  let docRef = db.collection("users").doc(identifier);
-  let snap = await docRef.get();
-
-  if (!snap.exists) {
-    const q = await db.collection("users").where("email", "==", identifier).limit(1).get();
-    if (q.empty) {
-      console.error(`No user found in Firestore users collection for "${identifier}". Sign in to the app once first.`);
-      process.exit(1);
+if [[ "${HTTP_CODE}" == "200" ]]; then
+  DOC_NAME="projects/${PROJECT_ID}/databases/(default)/documents/users/${IDENTIFIER}"
+else
+  # 2. Query by email field
+  QUERY_PAYLOAD="$(jq -n --arg email "${IDENTIFIER}" '{
+    structuredQuery: {
+      from: [{ collectionId: "users" }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "email" },
+          op: "EQUAL",
+          value: { stringValue: $email }
+        }
+      },
+      limit: 1
     }
-    docRef = q.docs[0].ref;
-  }
+  }')"
 
-  await docRef.update({ role: "admin" });
-  console.log(`✅ Promoted user ${docRef.id} (${identifier}) to role="admin".`);
-}
-run().catch((e) => { console.error(e); process.exit(1); });
-'
+  QUERY_RESP="$(curl -fsS -X POST \
+    -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+    -H "Content-Type: application/json" \
+    -d "${QUERY_PAYLOAD}" \
+    "${BASE_URL}:runQuery")"
+
+  DOC_NAME="$(echo "${QUERY_RESP}" | jq -r '.[0].document.name // empty')"
+fi
+
+if [[ -z "${DOC_NAME}" ]]; then
+  echo "ERROR: No user document found in Firestore 'users' collection for '${IDENTIFIER}'."
+  echo "       Make sure you have signed in to the deployed app at least once first."
+  exit 1
+fi
+
+USER_UID="${DOC_NAME##*/}"
+echo "==> Found user UID: ${USER_UID}. Updating role to 'admin'..."
+
+curl -fsS -X PATCH \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"fields":{"role":{"stringValue":"admin"}}}' \
+  "https://firestore.googleapis.com/v1/${DOC_NAME}?updateMask.fieldPaths=role" >/dev/null
+
+echo "✅ Successfully promoted user '${USER_UID}' (${IDENTIFIER}) to role=\"admin\"!"
+echo "   Refresh your browser to see the Admin button in the top navbar."

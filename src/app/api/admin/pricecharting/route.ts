@@ -11,156 +11,151 @@ export interface PriceChartingResult {
   url: string;
 }
 
-function parseDollar(text: string): number | null {
-  const cleaned = text.replace(/[^0-9.]/g, '');
-  if (!cleaned) return null;
-  const val = Number(cleaned);
-  return Number.isFinite(val) && val > 0 ? Math.round(val * 100) / 100 : null;
-}
-
-function decodeHtml(str: string): string {
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /**
- * Fetches reference prices from PriceCharting.com.
- * - Uses the official PriceCharting JSON API if PRICECHARTING_API_KEY is configured.
- * - Otherwise parses public search results from pricecharting.com/search-products.
+ * Fetches reference prices from PriceCharting.com via sanctioned methods:
+ * 1. Official PriceCharting JSON API when PRICECHARTING_API_KEY is configured.
+ * 2. Gemini 2.5 Flash with Google Search Grounding (querying PriceCharting.com)
+ *    when GEMINI_API_KEY is configured.
+ * 3. Direct PriceCharting.com search link fallback when neither key is set.
  */
-async function lookupPriceCharting(query: string): Promise<{
-  source: 'api' | 'web';
-  results: PriceChartingResult[];
-  searchUrl: string;
-}> {
-  const trimmed = query.trim();
-  const searchUrl = `https://www.pricecharting.com/search-products?q=${encodeURIComponent(
-    trimmed
-  )}&type=prices`;
+async function lookupPriceChartingOfficialApi(
+  query: string,
+  apiKey: string,
+  searchUrl: string
+): Promise<PriceChartingResult[]> {
+  const apiRes = await fetch(
+    `https://www.pricecharting.com/api/products?t=${encodeURIComponent(
+      apiKey
+    )}&q=${encodeURIComponent(query)}`,
+    { cache: 'no-store' }
+  );
 
-  const apiKey = process.env.PRICECHARTING_API_KEY?.trim();
+  if (!apiRes.ok) {
+    return [];
+  }
 
-  // Mode 1: Official PriceCharting API (if token provided)
-  if (apiKey) {
-    const apiRes = await fetch(
-      `https://www.pricecharting.com/api/products?t=${encodeURIComponent(
-        apiKey
-      )}&q=${encodeURIComponent(trimmed)}`,
-      { cache: 'no-store' }
-    );
+  const data = (await apiRes.json()) as {
+    products?: Array<{
+      id?: string;
+      'product-name'?: string;
+      'console-name'?: string;
+      'loose-price'?: number;
+      'cib-price'?: number;
+      'new-price'?: number;
+    }>;
+  };
 
-    if (apiRes.ok) {
-      const data = (await apiRes.json()) as {
-        products?: Array<{
-          id?: string;
-          'product-name'?: string;
-          'console-name'?: string;
-          'loose-price'?: number;
-          'cib-price'?: number;
-          'new-price'?: number;
-        }>;
-      };
+  return (data.products ?? []).slice(0, 8).map((p) => ({
+    id: String(p.id ?? ''),
+    productName: p['product-name'] ?? query,
+    consoleName: p['console-name'] ?? '',
+    // Official PriceCharting API returns prices in cents
+    loosePrice:
+      typeof p['loose-price'] === 'number' && p['loose-price'] > 0
+        ? Math.round(p['loose-price']) / 100
+        : null,
+    cibPrice:
+      typeof p['cib-price'] === 'number' && p['cib-price'] > 0
+        ? Math.round(p['cib-price']) / 100
+        : null,
+    newPrice:
+      typeof p['new-price'] === 'number' && p['new-price'] > 0
+        ? Math.round(p['new-price']) / 100
+        : null,
+    url: p.id
+      ? `https://www.pricecharting.com/offers?product=${encodeURIComponent(p.id)}`
+      : searchUrl,
+  }));
+}
 
-      const results: PriceChartingResult[] = (data.products ?? [])
-        .slice(0, 8)
-        .map((p) => ({
-          id: String(p.id ?? ''),
-          productName: p['product-name'] ?? trimmed,
-          consoleName: p['console-name'] ?? '',
-          // Official PriceCharting API returns prices in cents
-          loosePrice:
-            typeof p['loose-price'] === 'number' && p['loose-price'] > 0
-              ? Math.round(p['loose-price']) / 100
-              : null,
-          cibPrice:
-            typeof p['cib-price'] === 'number' && p['cib-price'] > 0
-              ? Math.round(p['cib-price']) / 100
-              : null,
-          newPrice:
-            typeof p['new-price'] === 'number' && p['new-price'] > 0
-              ? Math.round(p['new-price']) / 100
-              : null,
-          url: p.id
-            ? `https://www.pricecharting.com/offers?product=${encodeURIComponent(p.id)}`
-            : searchUrl,
-        }));
-
-      return { source: 'api', results, searchUrl };
+async function lookupPriceChartingViaGeminiSearch(
+  query: string,
+  geminiKey: string,
+  searchUrl: string
+): Promise<PriceChartingResult[]> {
+  const prompt = `Search pricecharting.com for the video game or gaming item: "${query}".
+Return ONLY a valid JSON object (no markdown fences) with up to 3 matching editions in this exact format:
+{
+  "results": [
+    {
+      "productName": "Exact game name",
+      "consoleName": "Console name",
+      "loosePrice": 45.00,
+      "cibPrice": 75.00,
+      "newPrice": 120.00,
+      "url": "https://www.pricecharting.com/game/..."
     }
+  ]
+}
+Use null for any price tier you cannot confirm from PriceCharting.com search results. Prices must be USD numbers.`;
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      geminiKey
+    )}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: {
+          temperature: 0.1,
+        },
+      }),
+      cache: 'no-store',
+    }
+  );
+
+  if (!res.ok) return [];
+
+  const json = (await res.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+
+  const rawText =
+    json.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('\n')
+      .trim() ?? '';
+
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return [];
+
+  try {
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      results?: Array<{
+        productName?: string;
+        consoleName?: string;
+        loosePrice?: number | null;
+        cibPrice?: number | null;
+        newPrice?: number | null;
+        url?: string;
+      }>;
+    };
+
+    const sanitizePrice = (v: unknown): number | null => {
+      const n = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+    };
+
+    return (parsed.results ?? []).slice(0, 5).map((item, idx) => ({
+      id: `grounded-${idx}`,
+      productName: item.productName?.trim() || query,
+      consoleName: item.consoleName?.trim() || '',
+      loosePrice: sanitizePrice(item.loosePrice),
+      cibPrice: sanitizePrice(item.cibPrice),
+      newPrice: sanitizePrice(item.newPrice),
+      url:
+        item.url && item.url.startsWith('https://www.pricecharting.com/')
+          ? item.url
+          : searchUrl,
+    }));
+  } catch {
+    return [];
   }
-
-  // Mode 2: Public PriceCharting Search Page
-  const res = await fetch(searchUrl, {
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-    cache: 'no-store',
-  });
-
-  if (!res.ok) {
-    return { source: 'web', results: [], searchUrl };
-  }
-
-  const html = await res.text();
-  const results: PriceChartingResult[] = [];
-
-  // Parse <tr id="product-XXXXX"> rows from PriceCharting search results table
-  const rowRegex = /<tr[^>]*id="product-(\d+)"[^>]*>([\s\S]*?)<\/tr>/gi;
-  let rowMatch: RegExpExecArray | null;
-
-  while ((rowMatch = rowRegex.exec(html)) !== null && results.length < 8) {
-    const id = rowMatch[1];
-    const rowHtml = rowMatch[2];
-
-    const titleMatch = rowHtml.match(
-      /<td[^>]*class="[^"]*title[^"]*"[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i
-    );
-    const consoleMatch = rowHtml.match(
-      /<div[^>]*class="[^"]*console-in-title[^"]*"[^>]*>([\s\S]*?)<\/div>/i
-    );
-    const consoleTdMatch = rowHtml.match(
-      /<td[^>]*class="[^"]*console[^"]*"[^>]*>([\s\S]*?)<\/td>/i
-    );
-
-    const looseMatch = rowHtml.match(
-      /<td[^>]*class="[^"]*used_price[^"]*"[^>]*>([\s\S]*?)<\/td>/i
-    );
-    const cibMatch = rowHtml.match(
-      /<td[^>]*class="[^"]*cib_price[^"]*"[^>]*>([\s\S]*?)<\/td>/i
-    );
-    const newMatch = rowHtml.match(
-      /<td[^>]*class="[^"]*new_price[^"]*"[^>]*>([\s\S]*?)<\/td>/i
-    );
-
-    if (!titleMatch) continue;
-
-    const rawHref = titleMatch[1];
-    const fullUrl = rawHref.startsWith('http')
-      ? rawHref
-      : `https://www.pricecharting.com${rawHref.startsWith('/') ? '' : '/'}${rawHref}`;
-
-    results.push({
-      id,
-      productName: decodeHtml(titleMatch[2]),
-      consoleName: decodeHtml(consoleMatch?.[1] ?? consoleTdMatch?.[1] ?? ''),
-      loosePrice: looseMatch ? parseDollar(decodeHtml(looseMatch[1])) : null,
-      cibPrice: cibMatch ? parseDollar(decodeHtml(cibMatch[1])) : null,
-      newPrice: newMatch ? parseDollar(decodeHtml(newMatch[1])) : null,
-      url: fullUrl,
-    });
-  }
-
-  return { source: 'web', results, searchUrl };
 }
 
 export async function POST(request: Request) {
@@ -183,14 +178,35 @@ export async function POST(request: Request) {
       ? `${baseQuery} ${body.consoleHint.trim()}`
       : baseQuery;
 
-    let lookup = await lookupPriceCharting(combinedQuery);
+    const searchUrl = `https://www.pricecharting.com/search-products?q=${encodeURIComponent(
+      combinedQuery
+    )}&type=prices`;
 
-    // If combined query with console hint returned nothing, retry with just game title
-    if (lookup.results.length === 0 && body.consoleHint?.trim()) {
-      lookup = await lookupPriceCharting(baseQuery);
+    const pcApiKey = process.env.PRICECHARTING_API_KEY?.trim();
+    if (pcApiKey) {
+      let results = await lookupPriceChartingOfficialApi(combinedQuery, pcApiKey, searchUrl);
+      if (results.length === 0 && body.consoleHint?.trim()) {
+        results = await lookupPriceChartingOfficialApi(baseQuery, pcApiKey, searchUrl);
+      }
+      return NextResponse.json({ source: 'api', results, searchUrl });
     }
 
-    return NextResponse.json(lookup);
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    if (geminiKey) {
+      const results = await lookupPriceChartingViaGeminiSearch(
+        combinedQuery,
+        geminiKey,
+        searchUrl
+      );
+      return NextResponse.json({ source: 'gemini_search', results, searchUrl });
+    }
+
+    return NextResponse.json({
+      source: 'link_only',
+      needsApiKey: true,
+      results: [],
+      searchUrl,
+    });
   } catch (err) {
     console.error('PriceCharting lookup error:', err);
     return NextResponse.json(

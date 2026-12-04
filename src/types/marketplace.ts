@@ -187,6 +187,8 @@ export interface MarketplaceFilters {
   platform: Platform | 'ALL';
   listingType: ListingType | 'ALL';
   condition: ItemCondition | 'ALL';
+  region: RegionCode | 'ALL';
+  onlyAvailable: boolean;
   minPrice: string;
   maxPrice: string;
   sortBy: 'newest' | 'price_asc' | 'price_desc' | 'ending_soon';

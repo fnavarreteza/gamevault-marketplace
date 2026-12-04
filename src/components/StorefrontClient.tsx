@@ -4,12 +4,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Filter,
   Gavel,
   RotateCcw,
   Search,
   ShoppingBag,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
@@ -23,6 +28,8 @@ import {
   ListingType,
   Locale,
   MarketplaceFilters,
+  RegionCode,
+  REGIONS,
 } from '@/types/marketplace';
 import { ListingCard } from './ListingCard';
 
@@ -32,25 +39,43 @@ const INITIAL_FILTERS: MarketplaceFilters = {
   platform: 'ALL',
   listingType: 'ALL',
   condition: 'ALL',
+  region: 'ALL',
+  onlyAvailable: false,
   minPrice: '',
   maxPrice: '',
   sortBy: 'newest',
 };
 
+const PRICE_PRESETS = [
+  { label: 'Hasta $30.000', min: '', max: '30000' },
+  { label: '$30.000 - $100.000', min: '30000', max: '100000' },
+  { label: '$100.000 - $300.000', min: '100000', max: '300000' },
+  { label: 'Más de $300.000', min: '300000', max: '' },
+];
+
 export function StorefrontClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
-  const { activeCategories, activeStores, getCategoryLabel } = useStoreConfig();
+  const { activeCategories, activeStores, getCategoryLabel, getStoreName, formatPrice } =
+    useStoreConfig();
   const searchParams = useSearchParams();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Applied filters (drive the grid) + draft filters (edited inside the filter drawer/panel and committed via "Aplicar Filtros")
   const [filters, setFilters] = useState<MarketplaceFilters>(INITIAL_FILTERS);
+  const [draft, setDraft] = useState<MarketplaceFilters>(INITIAL_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(true);
 
   useEffect(() => {
     const typeParam = searchParams.get('type');
     if (typeParam === 'AUCTION' || typeParam === 'BUY_NOW') {
       setFilters((prev) => ({ ...prev, listingType: typeParam }));
+      setDraft((prev) => ({ ...prev, listingType: typeParam }));
     } else if (!typeParam) {
       setFilters((prev) =>
+        prev.listingType !== 'ALL' ? { ...prev, listingType: 'ALL' } : prev
+      );
+      setDraft((prev) =>
         prev.listingType !== 'ALL' ? { ...prev, listingType: 'ALL' } : prev
       );
     }
@@ -67,13 +92,35 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
     return () => unsub();
   }, []);
 
+  const applyFilters = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setFilters(draft);
+  };
+
+  const resetAllFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setDraft(INITIAL_FILTERS);
+  };
+
+  const quickUpdateFilter = (patch: Partial<MarketplaceFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+    setDraft((prev) => ({ ...prev, ...patch }));
+  };
+
   const filteredListings = useMemo(() => {
     const queryLower = filters.search.trim().toLowerCase();
     const minP = filters.minPrice !== '' ? Number(filters.minPrice) : null;
     const maxP = filters.maxPrice !== '' ? Number(filters.maxPrice) : null;
+    const now = Date.now();
 
     const active = listings.filter((item) => {
       if (item.status === 'DRAFT') return false;
+
+      if (filters.onlyAvailable) {
+        if (item.status !== 'ACTIVE') return false;
+        if (item.listingType === 'BUY_NOW' && (item.stock ?? 0) <= 0) return false;
+        if (item.listingType === 'AUCTION' && (item.auctionEndTime ?? 0) <= now) return false;
+      }
 
       if (
         filters.storeId !== 'ALL' &&
@@ -93,6 +140,9 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
       if (filters.condition !== 'ALL' && item.condition !== filters.condition) {
         return false;
       }
+      if (filters.region !== 'ALL' && item.region !== filters.region) {
+        return false;
+      }
 
       const effectivePrice =
         item.listingType === 'AUCTION'
@@ -109,15 +159,17 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
       }
 
       if (queryLower) {
-        const titleEn = item.title.en.toLowerCase();
-        const titleEs = item.title.es.toLowerCase();
+        const titleEs = (item.title.es || '').toLowerCase();
+        const titleEn = (item.title.en || '').toLowerCase();
         const desc = getLocalizedText(item.description, locale).toLowerCase();
         const platformLabel = getCategoryLabel(item.platform, locale).toLowerCase();
+        const storeLabel = (item.storeName || getStoreName(item.storeId)).toLowerCase();
         if (
-          !titleEn.includes(queryLower) &&
           !titleEs.includes(queryLower) &&
+          !titleEn.includes(queryLower) &&
           !desc.includes(queryLower) &&
-          !platformLabel.includes(queryLower)
+          !platformLabel.includes(queryLower) &&
+          !storeLabel.includes(queryLower)
         ) {
           return false;
         }
@@ -155,16 +207,75 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
           return b.createdAt - a.createdAt;
       }
     });
-  }, [listings, filters, locale, dict.platforms]);
+  }, [listings, filters, locale, activeStores, getCategoryLabel, getStoreName]);
 
-  const hasActiveFilters =
-    filters.search !== '' ||
-    filters.storeId !== 'ALL' ||
-    filters.platform !== 'ALL' ||
-    filters.listingType !== 'ALL' ||
-    filters.condition !== 'ALL' ||
-    filters.minPrice !== '' ||
-    filters.maxPrice !== '';
+  // Build active filter chips so customers see & remove individual filters cleanly
+  const activeFilterChips: Array<{ key: string; label: string; onRemove: () => void }> = [];
+  if (filters.search.trim()) {
+    activeFilterChips.push({
+      key: 'search',
+      label: `Búsqueda: "${filters.search.trim()}"`,
+      onRemove: () => quickUpdateFilter({ search: '' }),
+    });
+  }
+  if (filters.storeId !== 'ALL') {
+    activeFilterChips.push({
+      key: 'store',
+      label: `Tienda: ${getStoreName(filters.storeId)}`,
+      onRemove: () => quickUpdateFilter({ storeId: 'ALL' }),
+    });
+  }
+  if (filters.platform !== 'ALL') {
+    activeFilterChips.push({
+      key: 'platform',
+      label: `Categoría: ${getCategoryLabel(filters.platform, locale)}`,
+      onRemove: () => quickUpdateFilter({ platform: 'ALL' }),
+    });
+  }
+  if (filters.listingType !== 'ALL') {
+    activeFilterChips.push({
+      key: 'type',
+      label: `Tipo: ${dict.listingTypes[filters.listingType]}`,
+      onRemove: () => quickUpdateFilter({ listingType: 'ALL' }),
+    });
+  }
+  if (filters.condition !== 'ALL') {
+    activeFilterChips.push({
+      key: 'condition',
+      label: `Condición: ${dict.conditions[filters.condition]}`,
+      onRemove: () => quickUpdateFilter({ condition: 'ALL' }),
+    });
+  }
+  if (filters.region !== 'ALL') {
+    activeFilterChips.push({
+      key: 'region',
+      label: `Región: ${dict.regions[filters.region]}`,
+      onRemove: () => quickUpdateFilter({ region: 'ALL' }),
+    });
+  }
+  if (filters.minPrice !== '' || filters.maxPrice !== '') {
+    const minText = filters.minPrice
+      ? formatPrice(Number(filters.minPrice), locale)
+      : '$0';
+    const maxText = filters.maxPrice
+      ? formatPrice(Number(filters.maxPrice), locale)
+      : '∞';
+    activeFilterChips.push({
+      key: 'price',
+      label: `Precio: ${minText} – ${maxText}`,
+      onRemove: () => quickUpdateFilter({ minPrice: '', maxPrice: '' }),
+    });
+  }
+  if (filters.onlyAvailable) {
+    activeFilterChips.push({
+      key: 'available',
+      label: 'Solo disponibles',
+      onRemove: () => quickUpdateFilter({ onlyAvailable: false }),
+    });
+  }
+
+  const hasPendingDraftChanges =
+    JSON.stringify(draft) !== JSON.stringify(filters);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -194,11 +305,10 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
               <button
                 type="button"
                 onClick={() =>
-                  setFilters((prev) => ({
-                    ...prev,
+                  quickUpdateFilter({
                     listingType: 'AUCTION',
                     sortBy: 'ending_soon',
-                  }))
+                  })
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-500 transition shadow-lg shadow-red-950/50"
               >
@@ -207,9 +317,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setFilters((prev) => ({ ...prev, listingType: 'BUY_NOW' }))
-                }
+                onClick={() => quickUpdateFilter({ listingType: 'BUY_NOW' })}
                 className="inline-flex items-center gap-2 rounded-xl border border-vault-shell/30 bg-vault-card px-5 py-2.5 text-sm font-semibold text-vault-shell hover:border-red-500/60 hover:text-white transition"
               >
                 <ShoppingBag className="h-4 w-4" />
@@ -229,10 +337,10 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
       </section>
 
       {/* Quick Platform Category Pills */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => setFilters((prev) => ({ ...prev, platform: 'ALL' }))}
+          onClick={() => quickUpdateFilter({ platform: 'ALL' })}
           className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
             filters.platform === 'ALL'
               ? 'bg-red-600 text-white'
@@ -245,7 +353,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
           <button
             key={cat.id}
             type="button"
-            onClick={() => setFilters((prev) => ({ ...prev, platform: cat.id }))}
+            onClick={() => quickUpdateFilter({ platform: cat.id })}
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               filters.platform === cat.id
                 ? 'bg-red-600 text-white'
@@ -257,146 +365,292 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
         ))}
       </div>
 
-      {/* Filter Bar */}
-      <div className="mb-8 rounded-2xl border border-vault-border bg-vault-surface p-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          {/* Search */}
-          <div className="relative md:col-span-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      {/* Search & Advanced Filter Panel */}
+      <form
+        onSubmit={applyFilters}
+        className="mb-6 rounded-2xl border border-vault-border bg-vault-surface p-4 sm:p-5 space-y-4 shadow-md"
+      >
+        {/* Top Search Bar + Toggle Filters + Apply CTA */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              value={filters.search}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, search: e.target.value }))
-              }
+              value={draft.search}
+              onChange={(e) => setDraft((prev) => ({ ...prev, search: e.target.value }))}
               placeholder={dict.filters.searchPlaceholder}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg py-2.5 pl-9 pr-3 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+              className="w-full rounded-xl border border-vault-border bg-vault-bg py-2.5 pl-10 pr-3 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
             />
           </div>
 
-          {/* Store Filter */}
-          <div className="md:col-span-2">
-            <select
-              value={filters.storeId}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, storeId: e.target.value }))
-              }
-              aria-label="Tienda"
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
-            >
-              <option value="ALL">Todas las Tiendas</option>
-              {activeStores.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Listing Type */}
-          <div className="md:col-span-2">
-            <select
-              value={filters.listingType}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  listingType: e.target.value as ListingType | 'ALL',
-                }))
-              }
-              aria-label={dict.filters.listingType}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
-            >
-              <option value="ALL">{dict.listingTypes.ALL}</option>
-              <option value="BUY_NOW">{dict.listingTypes.BUY_NOW}</option>
-              <option value="AUCTION">{dict.listingTypes.AUCTION}</option>
-            </select>
-          </div>
-
-          {/* Condition */}
-          <div className="md:col-span-2">
-            <select
-              value={filters.condition}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  condition: e.target.value as ItemCondition | 'ALL',
-                }))
-              }
-              aria-label={dict.filters.condition}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
-            >
-              <option value="ALL">{dict.conditions.ALL}</option>
-              {CONDITIONS.map((c) => (
-                <option key={c} value={c}>
-                  {dict.conditions[c]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Price Range */}
-          <div className="flex items-center gap-2 md:col-span-1">
-            <input
-              type="number"
-              min="0"
-              placeholder={dict.filters.minPrice}
-              value={filters.minPrice}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, minPrice: e.target.value }))
-              }
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-2.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-            />
-            <span className="text-slate-500">-</span>
-            <input
-              type="number"
-              min="0"
-              placeholder={dict.filters.maxPrice}
-              value={filters.maxPrice}
-              onChange={(e) =>
-                setFilters((prev) => ({ ...prev, maxPrice: e.target.value }))
-              }
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-2.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-            />
-          </div>
-
-          {/* Sort */}
-          <div className="md:col-span-2">
-            <select
-              value={filters.sortBy}
-              onChange={(e) =>
-                setFilters((prev) => ({
-                  ...prev,
-                  sortBy: e.target.value as MarketplaceFilters['sortBy'],
-                }))
-              }
-              aria-label={dict.filters.sortBy}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
-            >
-              <option value="newest">{dict.filters.sortNewest}</option>
-              <option value="ending_soon">{dict.filters.sortEndingSoon}</option>
-              <option value="price_asc">{dict.filters.sortPriceAsc}</option>
-              <option value="price_desc">{dict.filters.sortPriceDesc}</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            {filteredListings.length} {dict.filters.resultsCount}
-          </span>
-          {hasActiveFilters && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setFilters(INITIAL_FILTERS)}
-              className="inline-flex items-center gap-1 font-medium text-red-400 hover:text-red-300"
+              onClick={() => setFiltersOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-vault-border bg-vault-card px-4 py-2.5 text-xs font-bold text-slate-200 hover:border-red-500 transition"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {dict.filters.reset}
+              <Filter className="h-4 w-4 text-red-400" />
+              Filtros
+              {activeFilterChips.length > 0 && (
+                <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">
+                  {activeFilterChips.length}
+                </span>
+              )}
+              {filtersOpen ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </button>
-          )}
+
+            <button
+              type="submit"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold text-white transition shadow ${
+                hasPendingDraftChanges
+                  ? 'bg-red-600 hover:bg-red-500 ring-2 ring-red-400/50'
+                  : 'bg-red-600 hover:bg-red-500'
+              }`}
+            >
+              <Check className="h-4 w-4" />
+              Aplicar Filtros
+            </button>
+          </div>
         </div>
-      </div>
+
+        {/* Collapsible Filter Controls */}
+        {filtersOpen && (
+          <div className="space-y-4 border-t border-vault-border pt-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {/* Store */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Tienda
+                </label>
+                <select
+                  value={draft.storeId}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, storeId: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                >
+                  <option value="ALL">Todas las Tiendas</option>
+                  {activeStores.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Listing Type */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  {dict.filters.listingType}
+                </label>
+                <select
+                  value={draft.listingType}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      listingType: e.target.value as ListingType | 'ALL',
+                    }))
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                >
+                  <option value="ALL">{dict.listingTypes.ALL}</option>
+                  <option value="BUY_NOW">{dict.listingTypes.BUY_NOW}</option>
+                  <option value="AUCTION">{dict.listingTypes.AUCTION}</option>
+                </select>
+              </div>
+
+              {/* Condition */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  {dict.filters.condition}
+                </label>
+                <select
+                  value={draft.condition}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      condition: e.target.value as ItemCondition | 'ALL',
+                    }))
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                >
+                  <option value="ALL">{dict.conditions.ALL}</option>
+                  {CONDITIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {dict.conditions[c]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Region */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Región
+                </label>
+                <select
+                  value={draft.region}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      region: e.target.value as RegionCode | 'ALL',
+                    }))
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                >
+                  <option value="ALL">Todas las Regiones</option>
+                  {REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {dict.regions[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Sort */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  {dict.filters.sortBy}
+                </label>
+                <select
+                  value={draft.sortBy}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      sortBy: e.target.value as MarketplaceFilters['sortBy'],
+                    }))
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+                >
+                  <option value="newest">{dict.filters.sortNewest}</option>
+                  <option value="ending_soon">{dict.filters.sortEndingSoon}</option>
+                  <option value="price_asc">{dict.filters.sortPriceAsc}</option>
+                  <option value="price_desc">{dict.filters.sortPriceDesc}</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Price Range (CLP) + Presets + Only Available Toggle */}
+            <div className="flex flex-col gap-3 border-t border-vault-border/70 pt-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-2">
+                <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  Rango de Precio ($ CLP)
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    placeholder="Mín CLP"
+                    value={draft.minPrice}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, minPrice: e.target.value }))
+                    }
+                    className="w-32 rounded-xl border border-vault-border bg-vault-bg px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                  />
+                  <span className="text-slate-400">–</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    placeholder="Máx CLP"
+                    value={draft.maxPrice}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, maxPrice: e.target.value }))
+                    }
+                    className="w-32 rounded-xl border border-vault-border bg-vault-bg px-3 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRICE_PRESETS.map((preset) => {
+                      const active =
+                        draft.minPrice === preset.min &&
+                        draft.maxPrice === preset.max;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              minPrice: preset.min,
+                              maxPrice: preset.max,
+                            }))
+                          }
+                          className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                            active
+                              ? 'border-red-500 bg-red-600/20 text-red-300'
+                              : 'border-vault-border bg-vault-card text-slate-300 hover:border-red-500/60'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={draft.onlyAvailable}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        onlyAvailable: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 rounded accent-red-600"
+                  />
+                  Solo disponibles / en stock
+                </label>
+
+                {activeFilterChips.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-400 hover:text-red-300"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {dict.filters.reset}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Active Filter Chips + Results Count */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-vault-border/70 pt-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-red-400" />
+              {filteredListings.length} {dict.filters.resultsCount}
+            </span>
+            {activeFilterChips.map((chip) => (
+              <span
+                key={chip.key}
+                className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-600/15 px-2.5 py-1 text-[11px] font-semibold text-red-200"
+              >
+                {chip.label}
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="rounded-full hover:text-white"
+                  aria-label={`Quitar filtro ${chip.label}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      </form>
 
       {/* Product Grid */}
       {loading ? (
@@ -418,7 +672,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
           </p>
           <button
             type="button"
-            onClick={() => setFilters(INITIAL_FILTERS)}
+            onClick={resetAllFilters}
             className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
           >
             {dict.filters.reset}

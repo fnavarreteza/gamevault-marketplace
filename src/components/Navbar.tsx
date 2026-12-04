@@ -51,8 +51,10 @@ export function Navbar({ locale }: NavbarProps) {
           />
           <div className="leading-tight">
             <span className="text-lg font-extrabold tracking-tight">
-              <span className="text-red-500">Maso</span>{' '}
-              <span className="text-vault-shell">games</span>
+              <span className="text-red-600">Maso</span>{' '}
+              <span className="text-black drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)]">
+                games
+              </span>
             </span>
             <span className="hidden sm:block text-[11px] text-slate-400">
               {dict.brand.tagline}

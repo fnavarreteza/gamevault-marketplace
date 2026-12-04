@@ -1,0 +1,194 @@
+import { NextResponse } from 'next/server';
+import { verifyAdminRequest } from '@/lib/server-auth';
+import { ItemCondition, Platform, RegionCode } from '@/types/marketplace';
+
+export interface AnalyzedGameResult {
+  gameName: string;
+  consoleName: string;
+  platform: Platform;
+  region: RegionCode;
+  condition: ItemCondition;
+  title: { en: string; es: string };
+  description: { en: string; es: string };
+  includedAccessories: { en: string; es: string };
+}
+
+const VALID_PLATFORMS = new Set<Platform>([
+  'NINTENDO_SWITCH',
+  'PS5',
+  'XBOX',
+  'RETRO_CLASSIC',
+  'PC',
+  'ACCESSORIES',
+]);
+
+const VALID_CONDITIONS = new Set<ItemCondition>([
+  'NEW',
+  'OPEN_BOX',
+  'USED_LIKE_NEW',
+  'USED_GOOD',
+  'RETRO_COLLECTOR',
+]);
+
+const VALID_REGIONS = new Set<RegionCode>([
+  'REGION_FREE',
+  'NTSC-U',
+  'PAL',
+  'NTSC-J',
+]);
+
+export async function POST(request: Request) {
+  const authCheck = await verifyAdminRequest(request);
+  if (!authCheck.ok) {
+    return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+  }
+
+  const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!geminiApiKey) {
+    return NextResponse.json(
+      {
+        error: 'GEMINI_NOT_CONFIGURED',
+        message:
+          'GEMINI_API_KEY is not configured on the server. Add it to .env.local or Cloud Run env vars to enable AI photo analysis, or enter the game title manually to look up PriceCharting prices.',
+      },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const body = (await request.json()) as {
+      imageBase64?: string;
+      mimeType?: string;
+      hint?: string;
+    };
+
+    if (!body.imageBase64 || typeof body.imageBase64 !== 'string') {
+      return NextResponse.json({ error: 'imageBase64 is required' }, { status: 400 });
+    }
+
+    // Strip data URL prefix if present
+    const cleanBase64 = body.imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
+    if (cleanBase64.length > 6_000_000) {
+      return NextResponse.json({ error: 'Image payload too large' }, { status: 413 });
+    }
+
+    const mimeType =
+      body.mimeType && body.mimeType.startsWith('image/')
+        ? body.mimeType
+        : 'image/jpeg';
+
+    const prompt = `You are a video game collector and e-commerce catalog expert for "Maso games".
+Analyze this photo of a video game, console, or gaming accessory${
+      body.hint ? ` (Admin hint: "${body.hint}")` : ''
+    }.
+
+Return ONLY valid JSON matching this exact schema (no markdown fences):
+{
+  "gameName": "Exact official game or hardware name suitable for PriceCharting.com search (e.g. 'The Legend of Zelda: Tears of the Kingdom')",
+  "consoleName": "Official console name for PriceCharting search (e.g. 'Nintendo Switch', 'PlayStation 5', 'NES', 'Super Nintendo', 'Xbox Series X')",
+  "platform": "One of: NINTENDO_SWITCH, PS5, XBOX, RETRO_CLASSIC, PC, ACCESSORIES",
+  "region": "One of: REGION_FREE, NTSC-U, PAL, NTSC-J",
+  "condition": "One of: NEW, OPEN_BOX, USED_LIKE_NEW, USED_GOOD, RETRO_COLLECTOR",
+  "title": {
+    "en": "Compelling marketplace listing title in English (max 90 chars)",
+    "es": "Título atractivo para anuncio en Español (máx 90 caracteres)"
+  },
+  "description": {
+    "en": "Detailed 3-4 sentence collector-friendly product description in English mentioning genre, gameplay highlights, edition details, and visible physical condition from the photo.",
+    "es": "Descripción detallada de 3-4 oraciones en Español mencionando género, aspectos destacados del juego, edición y estado físico visible en la foto."
+  },
+  "includedAccessories": {
+    "en": "Comma-separated list of visible items (e.g. 'Original case, game cartridge/disc, manual')",
+    "es": "Lista separada por comas de artículos visibles (ej. 'Caja original, cartucho/disco, manual')"
+  }
+}`;
+
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        geminiApiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: cleanBase64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            responseMimeType: 'application/json',
+          },
+        }),
+        cache: 'no-store',
+      }
+    );
+
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text();
+      console.error('Gemini API error:', geminiRes.status, errText);
+      return NextResponse.json(
+        { error: 'AI image analysis failed. Please try again or enter details manually.' },
+        { status: 502 }
+      );
+    }
+
+    const geminiJson = (await geminiRes.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+
+    const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+    const cleanedJson = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    const parsed = JSON.parse(cleanedJson) as Partial<AnalyzedGameResult>;
+
+    const result: AnalyzedGameResult = {
+      gameName: parsed.gameName?.trim() || body.hint?.trim() || '',
+      consoleName: parsed.consoleName?.trim() || '',
+      platform: VALID_PLATFORMS.has(parsed.platform as Platform)
+        ? (parsed.platform as Platform)
+        : 'RETRO_CLASSIC',
+      region: VALID_REGIONS.has(parsed.region as RegionCode)
+        ? (parsed.region as RegionCode)
+        : 'NTSC-U',
+      condition: VALID_CONDITIONS.has(parsed.condition as ItemCondition)
+        ? (parsed.condition as ItemCondition)
+        : 'USED_LIKE_NEW',
+      title: {
+        en: parsed.title?.en?.trim() || parsed.gameName?.trim() || '',
+        es: parsed.title?.es?.trim() || parsed.title?.en?.trim() || '',
+      },
+      description: {
+        en: parsed.description?.en?.trim() || '',
+        es: parsed.description?.es?.trim() || '',
+      },
+      includedAccessories: {
+        en: parsed.includedAccessories?.en?.trim() || '',
+        es: parsed.includedAccessories?.es?.trim() || '',
+      },
+    };
+
+    return NextResponse.json(result);
+  } catch (err) {
+    console.error('Analyze game error:', err);
+    return NextResponse.json(
+      { error: 'Failed to analyze game photo.' },
+      { status: 500 }
+    );
+  }
+}

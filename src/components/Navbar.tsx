@@ -232,13 +232,22 @@ export function Navbar({ locale }: NavbarProps) {
             {user ? (
               <>
                 {isAdmin && (
-                  <Link
-                    href={`/${locale}/admin`}
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg bg-red-500/20 px-3 py-2 text-sm font-medium text-red-300"
-                  >
-                    {dict.nav.admin}
-                  </Link>
+                  <>
+                    <Link
+                      href={`/${locale}/admin`}
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg bg-red-500/20 px-3 py-2 text-sm font-medium text-red-300"
+                    >
+                      {dict.nav.admin}
+                    </Link>
+                    <Link
+                      href={`/${locale}/admin/mobile`}
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-lg bg-amber-500/20 px-3 py-2 text-sm font-bold text-amber-300"
+                    >
+                      {dict.admin.mobileScannerBtn}
+                    </Link>
+                  </>
                 )}
                 <Link
                   href={`/${locale}/account`}

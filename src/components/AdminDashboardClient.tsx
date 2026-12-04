@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  Camera,
   Edit3,
   Gavel,
   Package,
@@ -148,17 +149,26 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
           </h1>
           <p className="mt-1 text-sm text-[#4b505a]">{dict.admin.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingListing(null);
-            setFormOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-500 transition shadow-lg shadow-red-950/50"
-        >
-          <Plus className="h-4 w-4" />
-          {dict.admin.createListing}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href={`/${locale}/admin/mobile`}
+            className="inline-flex items-center gap-2 rounded-xl border border-vault-border bg-vault-card px-4 py-2.5 text-sm font-bold text-amber-300 hover:border-amber-400 transition shadow"
+          >
+            <Camera className="h-4 w-4" />
+            {dict.admin.mobileScannerBtn}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingListing(null);
+              setFormOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-500 transition shadow-lg shadow-red-950/50"
+          >
+            <Plus className="h-4 w-4" />
+            {dict.admin.createListing}
+          </button>
+        </div>
       </div>
 
       {/* Stats */}

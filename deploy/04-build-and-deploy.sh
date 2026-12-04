@@ -40,6 +40,19 @@ gcloud builds submit \
   .
 
 echo "==> [2/3] Deploying '${SERVICE_NAME}' to Cloud Run (scale-to-zero, lowest-cost tier)..."
+RUNTIME_ENV_ARGS=()
+ENV_PAIRS=()
+if [[ -n "${GEMINI_API_KEY:-}" ]]; then
+  ENV_PAIRS+=("GEMINI_API_KEY=${GEMINI_API_KEY}")
+fi
+if [[ -n "${PRICECHARTING_API_KEY:-}" ]]; then
+  ENV_PAIRS+=("PRICECHARTING_API_KEY=${PRICECHARTING_API_KEY}")
+fi
+if [[ ${#ENV_PAIRS[@]} -gt 0 ]]; then
+  JOINED_ENV="$(IFS=,; echo "${ENV_PAIRS[*]}")"
+  RUNTIME_ENV_ARGS=(--set-env-vars "${JOINED_ENV}")
+fi
+
 gcloud run deploy "${SERVICE_NAME}" \
   --project="${PROJECT_ID}" \
   --image="${IMAGE_URI}" \
@@ -53,7 +66,8 @@ gcloud run deploy "${SERVICE_NAME}" \
   --min-instances=0 \
   --max-instances=5 \
   --concurrency=80 \
-  --timeout=60
+  --timeout=60 \
+  "${RUNTIME_ENV_ARGS[@]}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
 SERVICE_HOST="${SERVICE_URL#https://}"

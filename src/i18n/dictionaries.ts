@@ -191,6 +191,36 @@ export interface Dictionary {
     edit: string;
     delete: string;
     endAuctionNow: string;
+    mobileScannerBtn: string;
+  };
+  mobileScanner: {
+    title: string;
+    subtitle: string;
+    backToAdmin: string;
+    step1Title: string;
+    takePhoto: string;
+    pickGallery: string;
+    analyzeCta: string;
+    analyzing: string;
+    step2Title: string;
+    searchPlaceholder: string;
+    lookupPriceCta: string;
+    lookingUpPrice: string;
+    priceChartingTitle: string;
+    looseLabel: string;
+    cibLabel: string;
+    newLabel: string;
+    tapToApply: string;
+    openOnPriceCharting: string;
+    noPriceMatches: string;
+    step3Title: string;
+    publishCta: string;
+    publishing: string;
+    publishedSuccess: string;
+    scanAnother: string;
+    viewListing: string;
+    geminiNotConfigured: string;
+    photoRequired: string;
   };
   account: {
     title: string;
@@ -446,6 +476,36 @@ const en: Dictionary = {
     edit: 'Edit',
     delete: 'Delete',
     endAuctionNow: 'End Now',
+    mobileScannerBtn: 'Mobile Photo Lister',
+  },
+  mobileScanner: {
+    title: 'Mobile Game Scanner & Lister',
+    subtitle: 'Snap game photos, auto-generate EN/ES descriptions, and pull PriceCharting.com reference prices.',
+    backToAdmin: 'Back to Admin Dashboard',
+    step1Title: '1. Capture or Upload Game Photos',
+    takePhoto: 'Take Photo',
+    pickGallery: 'Choose Photos',
+    analyzeCta: 'Identify Game & Get Price',
+    analyzing: 'Analyzing photo & checking PriceCharting...',
+    step2Title: '2. PriceCharting.com Reference Price',
+    searchPlaceholder: 'Game title (e.g. Super Mario 64, Elden Ring PS5)',
+    lookupPriceCta: 'Search Price',
+    lookingUpPrice: 'Searching...',
+    priceChartingTitle: 'PriceCharting Reference',
+    looseLabel: 'Loose',
+    cibLabel: 'Complete (CIB)',
+    newLabel: 'New / Sealed',
+    tapToApply: 'Tap a price to apply',
+    openOnPriceCharting: 'Open on PriceCharting.com',
+    noPriceMatches: 'No exact match found. Try a shorter title or open PriceCharting directly.',
+    step3Title: '3. Review Details & Publish',
+    publishCta: 'Publish Listing Now',
+    publishing: 'Publishing...',
+    publishedSuccess: 'Listing published to the store!',
+    scanAnother: 'Scan Another Game',
+    viewListing: 'View Live Listing',
+    geminiNotConfigured: 'AI photo recognition requires GEMINI_API_KEY on the server. You can still type the game title below to pull PriceCharting.com prices right now!',
+    photoRequired: 'Take or upload at least one photo first.',
   },
   account: {
     title: 'My Buyer Dashboard',
@@ -702,6 +762,36 @@ const es: Dictionary = {
     edit: 'Editar',
     delete: 'Eliminar',
     endAuctionNow: 'Finalizar Ahora',
+    mobileScannerBtn: 'Escáner Móvil',
+  },
+  mobileScanner: {
+    title: 'Escáner Móvil de Juegos',
+    subtitle: 'Toma fotos del juego, genera descripciones EN/ES y obtén el precio de referencia de PriceCharting.com.',
+    backToAdmin: 'Volver al Panel Admin',
+    step1Title: '1. Toma o Sube Fotos del Juego',
+    takePhoto: 'Tomar Foto',
+    pickGallery: 'Elegir Fotos',
+    analyzeCta: 'Identificar Juego y Precio',
+    analyzing: 'Analizando foto y buscando en PriceCharting...',
+    step2Title: '2. Precio de Referencia (PriceCharting.com)',
+    searchPlaceholder: 'Título del juego (ej. Super Mario 64, Elden Ring PS5)',
+    lookupPriceCta: 'Buscar Precio',
+    lookingUpPrice: 'Buscando...',
+    priceChartingTitle: 'Referencia PriceCharting',
+    looseLabel: 'Suelto (Loose)',
+    cibLabel: 'Completo (CIB)',
+    newLabel: 'Nuevo / Sellado',
+    tapToApply: 'Toca un precio para aplicarlo',
+    openOnPriceCharting: 'Abrir en PriceCharting.com',
+    noPriceMatches: 'No se encontró coincidencia exacta. Prueba un título más corto o abre PriceCharting.',
+    step3Title: '3. Revisa Detalles y Publica',
+    publishCta: 'Publicar Anuncio Ahora',
+    publishing: 'Publicando...',
+    publishedSuccess: '¡Anuncio publicado en la tienda!',
+    scanAnother: 'Escanear Otro Juego',
+    viewListing: 'Ver Anuncio en Vivo',
+    geminiNotConfigured: 'El reconocimiento por foto requiere GEMINI_API_KEY en el servidor. ¡Igual puedes escribir el nombre del juego abajo para obtener precios de PriceCharting.com ahora mismo!',
+    photoRequired: 'Toma o sube al menos una foto primero.',
   },
   account: {
     title: 'Mi Panel de Comprador',

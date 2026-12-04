@@ -16,9 +16,10 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
+import { getLocalizedText } from '@/i18n/get-localized';
 import { compressImageFile } from '@/lib/image-compression';
-import { formatCurrency } from '@/lib/format';
 import { createListing } from '@/lib/services/listings';
 import { uploadProductImages } from '@/lib/services/storage';
 import type { PriceChartingResult } from '@/app/api/admin/pricecharting/route';
@@ -29,7 +30,6 @@ import {
   ListingType,
   Locale,
   Platform,
-  PLATFORMS,
   RegionCode,
   REGIONS,
 } from '@/types/marketplace';
@@ -61,6 +61,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const t = dict.mobileScanner;
   const { user, isAdmin, isConfigured, loading } = useAuth();
+  const { categories, formatPrice } = useStoreConfig();
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -675,7 +676,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
                     {label}
                   </span>
                   <span className="mt-1 font-mono text-sm font-extrabold text-emerald-400">
-                    {val != null ? formatCurrency(val, locale) : '—'}
+                    {val != null ? formatPrice(val, locale) : '—'}
                   </span>
                 </button>
               ))}
@@ -845,9 +846,9 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
               onChange={(e) => setPlatform(e.target.value as Platform)}
               className="w-full rounded-xl border border-vault-border bg-vault-bg px-2 py-2 text-xs text-white"
             >
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {dict.platforms[p]}
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {getLocalizedText(cat.name, locale)}
                 </option>
               ))}
             </select>

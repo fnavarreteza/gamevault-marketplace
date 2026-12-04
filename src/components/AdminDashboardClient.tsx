@@ -15,9 +15,10 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import {
   deleteListing,
   endAuctionEarly,
@@ -27,12 +28,14 @@ import { markOrderShipped, subscribeToAllOrders } from '@/lib/services/orders';
 import { Listing, Locale, Order } from '@/types/marketplace';
 import { ListingFormModal } from './ListingFormModal';
 import { CountdownTimer } from './CountdownTimer';
+import { AdminCategoriesSettingsPanel } from './AdminCategoriesSettingsPanel';
 
-type AdminTab = 'active' | 'live_auctions' | 'ended_auctions' | 'orders';
+type AdminTab = 'active' | 'live_auctions' | 'ended_auctions' | 'orders' | 'settings';
 
 export function AdminDashboardClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const { user, isAdmin, loading } = useAuth();
+  const { formatPrice, getCategoryLabel } = useStoreConfig();
   const [listings, setListings] = useState<Listing[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeTab, setActiveTab] = useState<AdminTab>('active');
@@ -202,7 +205,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
             {dict.admin.statsRevenue}
           </p>
           <p className="mt-2 text-2xl font-extrabold text-emerald-400">
-            {formatCurrency(totalRevenue, locale)}
+            {formatPrice(totalRevenue, locale)}
           </p>
         </div>
       </div>
@@ -221,6 +224,10 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
               `${dict.admin.tabEndedAuctions} (${endedAuctions.length})`,
             ],
             ['orders', `${dict.admin.tabOrders} (${orders.length})`],
+            [
+              'settings',
+              locale === 'es' ? 'Categorías y Moneda' : 'Categories & Currency',
+            ],
           ] as [AdminTab, string][]
         ).map(([tab, label]) => (
           <button
@@ -238,8 +245,10 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
         ))}
       </div>
 
-      {/* Tab Content: Listings vs Orders */}
-      {activeTab !== 'orders' ? (
+      {/* Tab Content */}
+      {activeTab === 'settings' ? (
+        <AdminCategoriesSettingsPanel locale={locale} />
+      ) : activeTab !== 'orders' ? (
         displayedListings.length === 0 ? (
           <div className="rounded-2xl border border-vault-border bg-vault-surface p-12 text-center text-sm text-slate-400">
             {dict.admin.noItems}
@@ -269,7 +278,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                         {dict.listingTypes[item.listingType]}
                       </span>
                       <span className="text-xs text-slate-400">
-                        {dict.platforms[item.platform]}
+                        {getCategoryLabel(item.platform, locale)}
                       </span>
                     </div>
                     <Link
@@ -282,7 +291,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                       {item.listingType === 'AUCTION' ? (
                         <>
                           <span className="font-semibold text-white">
-                            {formatCurrency(
+                            {formatPrice(
                               (item.bidCount ?? 0) > 0
                                 ? item.currentBid ?? 0
                                 : item.startingBid ?? 0,
@@ -302,7 +311,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                       ) : (
                         <>
                           <span className="font-semibold text-white">
-                            {formatCurrency(item.price ?? 0, locale)}
+                            {formatPrice(item.price ?? 0, locale)}
                           </span>
                           <span>
                             {item.stock ?? 0} {dict.card.inStock}
@@ -405,7 +414,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
 
               <div className="flex items-center gap-4">
                 <span className="text-lg font-extrabold text-emerald-400">
-                  {formatCurrency(order.totalAmount, locale)}
+                  {formatPrice(order.totalAmount, locale)}
                 </span>
                 <button
                   type="button"

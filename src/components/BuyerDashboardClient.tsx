@@ -12,9 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import { subscribeToUserBids } from '@/lib/services/bidding';
 import { subscribeToListings } from '@/lib/services/listings';
 import {
@@ -29,6 +30,7 @@ type AccountTab = 'bids' | 'won' | 'orders';
 export function BuyerDashboardClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const { user, profile, loading } = useAuth();
+  const { formatPrice } = useStoreConfig();
   const [activeTab, setActiveTab] = useState<AccountTab>('bids');
 
   const [listings, setListings] = useState<Listing[]>([]);
@@ -251,11 +253,11 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                     <p className="mt-1 text-xs text-slate-400">
                       {dict.account.yourHighestBid}:{' '}
                       <span className="font-mono font-semibold text-white">
-                        {formatCurrency(userHighestBid, locale)}
+                        {formatPrice(userHighestBid, locale)}
                       </span>{' '}
                       â€¢ {dict.account.currentHighBid}:{' '}
                       <span className="font-mono font-semibold text-amber-300">
-                        {formatCurrency(listing.currentBid ?? 0, locale)}
+                        {formatPrice(listing.currentBid ?? 0, locale)}
                       </span>
                     </p>
                   </div>
@@ -300,7 +302,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                       {getLocalizedText(listing.title, locale)}
                     </p>
                     <p className="mt-0.5 font-mono text-base font-extrabold text-emerald-400">
-                      {formatCurrency(listing.currentBid ?? 0, locale)}
+                      {formatPrice(listing.currentBid ?? 0, locale)}
                     </p>
                   </div>
                 </div>
@@ -386,7 +388,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                 </div>
 
                 <span className="text-lg font-extrabold text-white">
-                  {formatCurrency(order.totalAmount, locale)}
+                  {formatPrice(order.totalAmount, locale)}
                 </span>
               </div>
             ))}
@@ -417,7 +419,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                 </p>
                 <p className="mt-1 font-bold text-emerald-400">
                   {dict.pdp.total}:{' '}
-                  {formatCurrency(checkoutListing.currentBid ?? 0, locale)}
+                  {formatPrice(checkoutListing.currentBid ?? 0, locale)}
                 </p>
               </div>
               <input

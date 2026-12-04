@@ -4,9 +4,9 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
-import { formatCurrency } from '@/lib/format';
 import { purchaseBuyNowAtomic } from '@/lib/services/orders';
 import { Listing, Locale, ShippingAddress } from '@/types/marketplace';
 
@@ -18,6 +18,7 @@ interface BuyNowPanelProps {
 export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
   const dict = getDictionary(locale);
   const { user, profile } = useAuth();
+  const { formatPrice } = useStoreConfig();
   const [quantity, setQuantity] = useState(1);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +92,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
           {dict.card.buyNowPrice}
         </p>
         <p className="mt-1 text-3xl font-extrabold text-white">
-          {formatCurrency(unitPrice, locale)}
+          {formatPrice(unitPrice, locale)}
         </p>
       </div>
 
@@ -149,7 +150,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
           }}
           className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-bold text-slate-950 hover:bg-emerald-400 transition shadow-lg shadow-emerald-950/40"
         >
-          {dict.pdp.buyNowCta} â€” {formatCurrency(totalAmount, locale)}
+          {dict.pdp.buyNowCta} â€” {formatPrice(totalAmount, locale)}
         </button>
       ) : (
         <Link
@@ -211,10 +212,10 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                   <div className="mt-1 flex justify-between text-slate-400">
                     <span>
                       {dict.pdp.quantity}: {quantity} Ã—{' '}
-                      {formatCurrency(unitPrice, locale)}
+                      {formatPrice(unitPrice, locale)}
                     </span>
                     <span className="font-bold text-emerald-400">
-                      {dict.pdp.total}: {formatCurrency(totalAmount, locale)}
+                      {dict.pdp.total}: {formatPrice(totalAmount, locale)}
                     </span>
                   </div>
                 </div>

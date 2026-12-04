@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { subscribeToListings } from '@/lib/services/listings';
 import {
@@ -22,8 +23,6 @@ import {
   ListingType,
   Locale,
   MarketplaceFilters,
-  Platform,
-  PLATFORMS,
 } from '@/types/marketplace';
 import { ListingCard } from './ListingCard';
 
@@ -39,6 +38,7 @@ const INITIAL_FILTERS: MarketplaceFilters = {
 
 export function StorefrontClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
+  const { activeCategories, getCategoryLabel } = useStoreConfig();
   const searchParams = useSearchParams();
   const [listings, setListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +105,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
         const titleEn = item.title.en.toLowerCase();
         const titleEs = item.title.es.toLowerCase();
         const desc = getLocalizedText(item.description, locale).toLowerCase();
-        const platformLabel = dict.platforms[item.platform].toLowerCase();
+        const platformLabel = getCategoryLabel(item.platform, locale).toLowerCase();
         if (
           !titleEn.includes(queryLower) &&
           !titleEs.includes(queryLower) &&
@@ -233,18 +233,18 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
         >
           {dict.platforms.ALL}
         </button>
-        {PLATFORMS.map((platform) => (
+        {activeCategories.map((cat) => (
           <button
-            key={platform}
+            key={cat.id}
             type="button"
-            onClick={() => setFilters((prev) => ({ ...prev, platform }))}
+            onClick={() => setFilters((prev) => ({ ...prev, platform: cat.id }))}
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              filters.platform === platform
+              filters.platform === cat.id
                 ? 'bg-red-600 text-white'
                 : 'border border-vault-border bg-vault-surface text-slate-300 hover:border-red-500/50'
             }`}
           >
-            {dict.platforms[platform]}
+            {getLocalizedText(cat.name, locale)}
           </button>
         ))}
       </div>

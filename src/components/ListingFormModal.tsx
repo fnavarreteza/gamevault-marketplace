@@ -3,6 +3,8 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, Loader2, Trash2, UploadCloud, X } from 'lucide-react';
 import { getDictionary } from '@/i18n/dictionaries';
+import { getLocalizedText } from '@/i18n/get-localized';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { createListing, updateListing } from '@/lib/services/listings';
 import { uploadProductImages } from '@/lib/services/storage';
 import {
@@ -12,7 +14,6 @@ import {
   ListingType,
   Locale,
   Platform,
-  PLATFORMS,
   RegionCode,
   REGIONS,
 } from '@/types/marketplace';
@@ -39,6 +40,7 @@ export function ListingFormModal({
   onClose,
 }: ListingFormModalProps) {
   const dict = getDictionary(locale);
+  const { categories } = useStoreConfig();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isEdit = Boolean(initialListing);
 
@@ -353,9 +355,9 @@ export function ListingFormModal({
                 onChange={(e) => setPlatform(e.target.value as Platform)}
                 className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
-                {PLATFORMS.map((p) => (
-                  <option key={p} value={p}>
-                    {dict.platforms[p]}
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {getLocalizedText(cat.name, locale)}
                   </option>
                 ))}
               </select>

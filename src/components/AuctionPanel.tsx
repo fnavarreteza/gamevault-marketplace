@@ -10,8 +10,9 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
-import { formatCurrency, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 import {
   placeBidAtomic,
   subscribeToListingBids,
@@ -27,6 +28,7 @@ interface AuctionPanelProps {
 export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
   const dict = getDictionary(locale);
   const { user, profile } = useAuth();
+  const { formatPrice } = useStoreConfig();
   const [bids, setBids] = useState<Bid[]>([]);
   const [now, setNow] = useState<number>(() => Date.now());
   const [bidInput, setBidInput] = useState<string>('');
@@ -155,7 +157,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
                 : dict.pdp.startingBidLabel}
             </p>
             <p className="mt-1 text-3xl font-extrabold text-white">
-              {formatCurrency(bidCount > 0 ? currentBid : startingBid, locale)}
+              {formatPrice(bidCount > 0 ? currentBid : startingBid, locale)}
             </p>
             <p className="mt-1 text-xs text-slate-400">
               {bidCount} {bidCount === 1 ? dict.card.bid : dict.card.bids}
@@ -197,9 +199,9 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
             <p className="text-xs text-slate-400">
               {dict.pdp.minNextBid}:{' '}
               <span className="font-semibold text-white">
-                {formatCurrency(minNextBid, locale)}
+                {formatPrice(minNextBid, locale)}
               </span>{' '}
-              (+{formatCurrency(minIncrement, locale)})
+              (+{formatPrice(minIncrement, locale)})
             </p>
 
             {user ? (
@@ -243,7 +245,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
                           onClick={() => setBidInput(String(quickVal))}
                           className="rounded-lg border border-vault-border bg-vault-surface px-3 py-1 text-xs font-semibold text-slate-200 hover:border-amber-500/60 hover:text-amber-300 disabled:opacity-40"
                         >
-                          {formatCurrency(quickVal, locale)}
+                          {formatPrice(quickVal, locale)}
                         </button>
                       );
                     }
@@ -321,7 +323,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
                       )}
                     </td>
                     <td className="py-2.5 font-mono font-bold text-white">
-                      {formatCurrency(bid.amount, locale)}
+                      {formatPrice(bid.amount, locale)}
                     </td>
                     <td className="py-2.5 text-right text-xs text-slate-400">
                       {formatDateTime(bid.createdAt, locale)}

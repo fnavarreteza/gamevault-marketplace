@@ -29,7 +29,7 @@ export interface Dictionary {
     liveAuctions: string;
     demoBanner: string;
   };
-  platforms: Record<Platform | 'ALL', string>;
+  platforms: Record<string, string>;
   conditions: Record<ItemCondition | 'ALL', string>;
   regions: Record<RegionCode, string>;
   listingTypes: {

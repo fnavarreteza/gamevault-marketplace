@@ -1,5 +1,19 @@
 export type Locale = 'en' | 'es';
 
+export type CurrencyCode = 'USD' | 'CLP';
+
+export interface Category {
+  id: string; // e.g. "NINTENDO_SWITCH" or custom slug like "SEGA_GENESIS"
+  name: LocalizedText;
+  order: number;
+  active: boolean;
+}
+
+export interface StoreSettings {
+  defaultCurrency: CurrencyCode;
+  usdToClpRate: number; // e.g. 950 CLP per 1 USD
+}
+
 export type UserRole = 'admin' | 'buyer';
 
 export interface UserProfile {
@@ -16,13 +30,8 @@ export interface LocalizedText {
   es: string;
 }
 
-export type Platform =
-  | 'NINTENDO_SWITCH'
-  | 'PS5'
-  | 'XBOX'
-  | 'RETRO_CLASSIC'
-  | 'PC'
-  | 'ACCESSORIES';
+// Built-in default platform/category IDs (admins can also create custom categories in Firestore)
+export type Platform = string;
 
 export type ItemCondition =
   | 'NEW'
@@ -123,7 +132,7 @@ export interface MarketplaceFilters {
   sortBy: 'newest' | 'price_asc' | 'price_desc' | 'ending_soon';
 }
 
-export const PLATFORMS: Platform[] = [
+export const PLATFORMS: string[] = [
   'NINTENDO_SWITCH',
   'PS5',
   'XBOX',
@@ -131,6 +140,20 @@ export const PLATFORMS: Platform[] = [
   'PC',
   'ACCESSORIES',
 ];
+
+export const DEFAULT_CATEGORIES: Category[] = [
+  { id: 'NINTENDO_SWITCH', name: { en: 'Nintendo Switch', es: 'Nintendo Switch' }, order: 1, active: true },
+  { id: 'PS5', name: { en: 'PlayStation 5', es: 'PlayStation 5' }, order: 2, active: true },
+  { id: 'XBOX', name: { en: 'Xbox', es: 'Xbox' }, order: 3, active: true },
+  { id: 'RETRO_CLASSIC', name: { en: 'Retro / Classic', es: 'Retro / Clásico' }, order: 4, active: true },
+  { id: 'PC', name: { en: 'PC Gaming', es: 'PC Gaming' }, order: 5, active: true },
+  { id: 'ACCESSORIES', name: { en: 'Accessories', es: 'Accesorios' }, order: 6, active: true },
+];
+
+export const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  defaultCurrency: 'USD',
+  usdToClpRate: 950,
+};
 
 export const CONDITIONS: ItemCondition[] = [
   'NEW',

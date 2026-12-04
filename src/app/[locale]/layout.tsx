@@ -1,5 +1,6 @@
 import React from 'react';
 import { AuthProvider } from '@/context/AuthContext';
+import { StoreConfigProvider } from '@/context/StoreConfigContext';
 import { resolveLocale } from '@/i18n/config';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
@@ -16,11 +17,13 @@ export default async function LocaleLayout({
 
   return (
     <AuthProvider>
-      <div className="min-h-screen flex flex-col">
-        <Navbar locale={locale} />
-        <main className="flex-1">{children}</main>
-        <Footer locale={locale} />
-      </div>
+      <StoreConfigProvider>
+        <div className="min-h-screen flex flex-col">
+          <Navbar locale={locale} />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </div>
+      </StoreConfigProvider>
     </AuthProvider>
   );
 }

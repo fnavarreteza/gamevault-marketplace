@@ -183,5 +183,17 @@ service cloud.firestore {
       allow create: if isValidOrderCreate();
       allow update, delete: if isAdmin();
     }
+
+    // Dynamic categories: publicly readable, admin-only writable
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Store settings (e.g. default currency USD/CLP & exchange rate): publicly readable, admin-only writable
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
   }
 }

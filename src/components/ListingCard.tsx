@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Gavel, ShoppingBag, Tag } from 'lucide-react';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
-import { formatCurrency } from '@/lib/format';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { Listing, Locale } from '@/types/marketplace';
 import { CountdownTimer } from './CountdownTimer';
 
@@ -16,6 +16,7 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, locale }: ListingCardProps) {
   const dict = getDictionary(locale);
+  const { formatPrice, getCategoryLabel } = useStoreConfig();
   const title = getLocalizedText(listing.title, locale);
   const isAuction = listing.listingType === 'AUCTION';
   const bidCount = listing.bidCount ?? 0;
@@ -66,7 +67,7 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
 
         {/* Platform Badge */}
         <span className="absolute right-3 top-3 rounded-full bg-slate-950/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-sm">
-          {dict.platforms[listing.platform]}
+          {getCategoryLabel(listing.platform, locale)}
         </span>
 
         {/* Condition Badge */}
@@ -94,7 +95,7 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
                   : dict.card.buyNowPrice}
               </p>
               <p className="text-lg font-bold text-white">
-                {formatCurrency(displayPrice, locale)}
+                {formatPrice(displayPrice, locale)}
               </p>
             </div>
 

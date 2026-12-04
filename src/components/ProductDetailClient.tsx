@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, CheckSquare, Globe2, Layers, Shield } from 'lucide-react';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { subscribeToListing } from '@/lib/services/listings';
 import { Listing, Locale } from '@/types/marketplace';
 import { ImageGallery } from './ImageGallery';
@@ -19,6 +20,7 @@ export function ProductDetailClient({
   locale: Locale;
 }) {
   const dict = getDictionary(locale);
+  const { getCategoryLabel } = useStoreConfig();
   const [listing, setListing] = useState<Listing | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -105,7 +107,7 @@ export function ProductDetailClient({
                   {dict.pdp.platform}
                 </dt>
                 <dd className="mt-1 text-sm font-semibold text-white">
-                  {dict.platforms[listing.platform]}
+                  {getCategoryLabel(listing.platform, locale)}
                 </dd>
               </div>
               <div className="rounded-xl border border-vault-border bg-vault-surface p-4">
@@ -144,7 +146,7 @@ export function ProductDetailClient({
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
               <span className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
-                {dict.platforms[listing.platform]}
+                {getCategoryLabel(listing.platform, locale)}
               </span>
               <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-medium text-slate-200">
                 {dict.conditions[listing.condition]}

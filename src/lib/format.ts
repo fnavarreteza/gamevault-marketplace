@@ -1,12 +1,29 @@
-import { Locale } from '@/types/marketplace';
+import { CurrencyCode, Locale } from '@/types/marketplace';
 
-export function formatCurrency(amount: number, locale: Locale = 'en'): string {
+export function formatCurrency(
+  amountUsd: number,
+  locale: Locale = 'en',
+  currency: CurrencyCode = 'USD',
+  usdToClpRate: number = 950
+): string {
+  if (currency === 'CLP') {
+    const clpAmount = Math.round(amountUsd * usdToClpRate);
+    return (
+      new Intl.NumberFormat('es-CL', {
+        style: 'currency',
+        currency: 'CLP',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(clpAmount) + ' CLP'
+    );
+  }
+
   return new Intl.NumberFormat(locale === 'es' ? 'es-US' : 'en-US', {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(amountUsd);
 }
 
 export function formatDateTime(timestamp: number, locale: Locale = 'en'): string {

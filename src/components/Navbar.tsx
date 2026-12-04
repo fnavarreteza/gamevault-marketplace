@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { LOCALE_COOKIE } from '@/i18n/config';
 import { Locale } from '@/types/marketplace';
@@ -25,6 +26,7 @@ interface NavbarProps {
 export function Navbar({ locale }: NavbarProps) {
   const dict = getDictionary(locale);
   const { user, profile, isAdmin, signOut } = useAuth();
+  const { currency, setCurrency } = useStoreConfig();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,7 +96,36 @@ export function Navbar({ locale }: NavbarProps) {
         </nav>
 
         {/* Right Controls */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-2.5">
+          {/* Currency Selector (USD / CLP) */}
+          <div
+            className="flex items-center rounded-lg border border-vault-border bg-vault-surface p-0.5"
+            aria-label="Currency"
+          >
+            <button
+              type="button"
+              onClick={() => setCurrency('USD')}
+              className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
+                currency === 'USD'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              USD
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrency('CLP')}
+              className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
+                currency === 'CLP'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              CLP
+            </button>
+          </div>
+
           {/* Persistent Bilingual Switcher */}
           <div
             className="flex items-center rounded-lg border border-vault-border bg-vault-surface p-0.5"
@@ -200,6 +231,32 @@ export function Navbar({ locale }: NavbarProps) {
             >
               {dict.nav.buyNow}
             </Link>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-vault-border pt-3">
+            <span className="text-xs font-medium text-slate-400">
+              {locale === 'es' ? 'Moneda' : 'Currency'}
+            </span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => setCurrency('USD')}
+                className={`rounded px-3 py-1 text-xs font-semibold ${
+                  currency === 'USD' ? 'bg-emerald-600 text-white' : 'bg-vault-card text-slate-300'
+                }`}
+              >
+                USD ($)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency('CLP')}
+                className={`rounded px-3 py-1 text-xs font-semibold ${
+                  currency === 'CLP' ? 'bg-emerald-600 text-white' : 'bg-vault-card text-slate-300'
+                }`}
+              >
+                CLP (Pesos)
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center justify-between border-t border-vault-border pt-3">

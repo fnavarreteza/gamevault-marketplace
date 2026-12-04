@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# Step 4: Build Container via Cloud Build & Deploy to Cloud Run (Scale-to-Zero)
+# ==============================================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
+  # shellcheck disable=SC1091
+  source "${SCRIPT_DIR}/config.env"
+fi
+
+cd "${ROOT_DIR}"
+
+if [[ ! -f ".env.local" ]]; then
+  echo "ERROR: .env.local not found. Run ./deploy/02-setup-firebase.sh first."
+  exit 1
+fi
+
+set -a
+# shellcheck disable=SC1091
+source .env.local
+set +a
+
+PROJECT_ID="${PROJECT_ID:-${NEXT_PUBLIC_FIREBASE_PROJECT_ID}}"
+REGION="${REGION:-us-central1}"
+SERVICE_NAME="${SERVICE_NAME:-maso-games-marketplace}"
+AR_REPO="${AR_REPO:-maso-games-repo}"
+IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
+
+echo "==> [1/3] Building multi-stage Docker image in Cloud Build..."
+gcloud builds submit \
+  --project="${PROJECT_ID}" \
+  --region="${REGION}" \
+  --config=cloudbuild.yaml \
+  --substitutions="_IMAGE_URI=${IMAGE_URI},_NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY},_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN},_NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID},_NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET},_NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID},_NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}" \
+  .
+
+echo "==> [2/3] Deploying '${SERVICE_NAME}' to Cloud Run (scale-to-zero, lowest-cost tier)..."
+gcloud run deploy "${SERVICE_NAME}" \
+  --project="${PROJECT_ID}" \
+  --image="${IMAGE_URI}" \
+  --region="${REGION}" \
+  --platform=managed \
+  --allow-unauthenticated \
+  --port=8080 \
+  --cpu=1 \
+  --memory=512Mi \
+  --cpu-throttling \
+  --min-instances=0 \
+  --max-instances=5 \
+  --concurrency=80 \
+  --timeout=60
+
+SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"
+SERVICE_HOST="${SERVICE_URL#https://}"
+
+echo "==> [3/3] Verifying health endpoint: ${SERVICE_URL}/api/health"
+curl -fsS "${SERVICE_URL}/api/health"
+echo ""
+
+echo ""
+echo "=============================================================================="
+echo "✅ DEPLOYMENT COMPLETE!"
+echo "   Live URL (EN): ${SERVICE_URL}/en"
+echo "   Live URL (ES): ${SERVICE_URL}/es"
+echo ""
+echo "👉 Final 2 manual steps (1 minute):"
+echo "   1. Add '${SERVICE_HOST}' to Firebase Authorized Domains (for Google Sign-In):"
+echo "      https://console.firebase.google.com/project/${PROJECT_ID}/authentication/settings"
+echo "   2. Sign in on the site once, then promote your account to admin:"
+echo "      ./deploy/05-promote-admin.sh your-email@example.com"
+echo "=============================================================================="

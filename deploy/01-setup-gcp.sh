@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# Step 1: Configure Google Cloud Project, APIs, Firestore Native DB & Artifact Registry
+# Designed for Google Cloud Shell (idempotent — safe to re-run).
+# ==============================================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
+  # shellcheck disable=SC1091
+  source "${SCRIPT_DIR}/config.env"
+fi
+
+PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null || true)}"
+REGION="${REGION:-us-central1}"
+AR_REPO="${AR_REPO:-maso-games-repo}"
+BILLING_ACCOUNT_ID="${BILLING_ACCOUNT_ID:-}"
+
+if [[ -z "${PROJECT_ID}" ]]; then
+  echo "ERROR: PROJECT_ID is not set. Configure deploy/config.env or export PROJECT_ID."
+  exit 1
+fi
+
+echo "==> [1/5] Checking Google Cloud project: ${PROJECT_ID}"
+if gcloud projects describe "${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Project '${PROJECT_ID}' already exists."
+else
+  echo "    Creating project '${PROJECT_ID}'..."
+  gcloud projects create "${PROJECT_ID}" --name="Maso games Marketplace"
+fi
+
+gcloud config set project "${PROJECT_ID}"
+
+echo "==> [2/5] Checking billing linkage..."
+BILLING_ENABLED="$(gcloud billing projects describe "${PROJECT_ID}" --format='value(billingEnabled)' 2>/dev/null || echo "False")"
+if [[ "${BILLING_ENABLED}" != "True" ]]; then
+  if [[ -n "${BILLING_ACCOUNT_ID}" ]]; then
+    echo "    Linking billing account ${BILLING_ACCOUNT_ID}..."
+    gcloud billing projects link "${PROJECT_ID}" --billing-account="${BILLING_ACCOUNT_ID}"
+  else
+    echo "    WARNING: Billing is not enabled on '${PROJECT_ID}'."
+    echo "    Run 'gcloud billing accounts list' and set BILLING_ACCOUNT_ID in deploy/config.env,"
+    echo "    or link a billing account in Google Cloud Console before enabling Cloud Run / Storage."
+    exit 1
+  fi
+else
+  echo "    Billing is already enabled."
+fi
+
+echo "==> [3/5] Enabling required Google Cloud APIs..."
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  firestore.googleapis.com \
+  firebase.googleapis.com \
+  storage.googleapis.com \
+  identitytoolkit.googleapis.com \
+  --project="${PROJECT_ID}"
+
+echo "==> [4/5] Ensuring Firestore (Native Mode) database exists in ${REGION}..."
+if gcloud firestore databases describe --database="(default)" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Firestore '(default)' database already exists."
+else
+  echo "    Creating Firestore Native database in ${REGION}..."
+  gcloud firestore databases create \
+    --project="${PROJECT_ID}" \
+    --location="${REGION}" \
+    --type=firestore-native
+fi
+
+echo "==> [5/5] Ensuring Artifact Registry repository '${AR_REPO}' exists in ${REGION}..."
+if gcloud artifacts repositories describe "${AR_REPO}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Artifact Registry repo '${AR_REPO}' already exists."
+else
+  gcloud artifacts repositories create "${AR_REPO}" \
+    --repository-format=docker \
+    --location="${REGION}" \
+    --description="Maso games Marketplace Docker images" \
+    --project="${PROJECT_ID}"
+fi
+
+echo ""
+echo "✅ Step 1 complete: GCP project '${PROJECT_ID}' is ready."

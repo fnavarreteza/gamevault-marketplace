@@ -17,8 +17,12 @@ interface BuyNowPanelProps {
 export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
   const dict = getDictionary(locale);
   const { user, profile } = useAuth();
-  const { formatPrice } = useStoreConfig();
+  const { formatPrice, logisticsSettings } = useStoreConfig();
   const [quantity, setQuantity] = useState(1);
+  const activeMethods = logisticsSettings.methods.filter((m) => m.active);
+  const [shippingMethodId, setShippingMethodId] = useState<string>(
+    activeMethods[0]?.id ?? 'rm-delivery'
+  );
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +39,18 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
   const stock = listing.stock ?? 0;
   const unitPrice = listing.price ?? 0;
   const isAvailable = listing.status === 'ACTIVE' && stock > 0;
-  const totalAmount = unitPrice * quantity;
+  const subtotal = unitPrice * quantity;
+  const selectedMethod =
+    activeMethods.find((m) => m.id === shippingMethodId) ?? activeMethods[0];
+  const qualifiesFreeShipping =
+    logisticsSettings.freeShippingEnabled &&
+    subtotal >= logisticsSettings.freeShippingThresholdClp;
+  const shippingCost = selectedMethod
+    ? selectedMethod.isPickup || qualifiesFreeShipping
+      ? 0
+      : selectedMethod.costClp
+    : 0;
+  const totalAmount = subtotal + shippingCost;
 
   const handleMercadoPagoCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +70,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
           listingId: listing.id,
           orderType: 'BUY_NOW',
           quantity,
+          shippingMethodId: selectedMethod?.id,
           shippingAddress: address,
         }),
       });
@@ -194,20 +210,56 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
             </div>
 
             <form onSubmit={handleMercadoPagoCheckout} className="mt-4 space-y-4">
-              <div className="rounded-xl border border-vault-border bg-vault-bg p-3 text-sm">
+              <div className="rounded-xl border border-vault-border bg-vault-bg p-3 text-sm space-y-1">
                 <p className="font-semibold text-white line-clamp-1">
                   {getLocalizedText(listing.title, locale)}
                 </p>
-                <div className="mt-1 flex justify-between text-slate-400">
+                <div className="flex justify-between text-xs text-slate-400">
                   <span>
                     {dict.pdp.quantity}: {quantity} ×{' '}
                     {formatPrice(unitPrice, locale)}
                   </span>
-                  <span className="font-bold text-emerald-400">
-                    {dict.pdp.total}: {formatPrice(totalAmount, locale)}
+                  <span>{formatPrice(subtotal, locale)}</span>
+                </div>
+                <div className="flex justify-between text-xs text-slate-400">
+                  <span>
+                    Envío ({selectedMethod?.name || 'Estándar'})
+                  </span>
+                  <span className={shippingCost === 0 ? 'text-emerald-400 font-semibold' : ''}>
+                    {shippingCost === 0 ? 'GRATIS' : formatPrice(shippingCost, locale)}
                   </span>
                 </div>
+                <div className="flex justify-between border-t border-vault-border pt-1.5 font-bold text-emerald-400">
+                  <span>{dict.pdp.total}</span>
+                  <span>{formatPrice(totalAmount, locale)}</span>
+                </div>
               </div>
+
+              {/* Shipping Method Selector */}
+              {activeMethods.length > 0 && (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    Método de Envío / Retiro
+                  </label>
+                  <select
+                    value={selectedMethod?.id || ''}
+                    onChange={(e) => setShippingMethodId(e.target.value)}
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
+                  >
+                    {activeMethods.map((m) => {
+                      const cost =
+                        m.isPickup || qualifiesFreeShipping ? 0 : m.costClp;
+                      return (
+                        <option key={m.id} value={m.id}>
+                          {m.name} —{' '}
+                          {cost === 0 ? 'Gratis' : formatPrice(cost, locale)}{' '}
+                          ({m.estimatedDays})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
 
               <div className="space-y-3">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">

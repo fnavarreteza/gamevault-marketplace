@@ -10,7 +10,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
-import { Listing, Order, ShippingAddress } from '@/types/marketplace';
+import { Listing, Order, OrderStatus, ShippingAddress } from '@/types/marketplace';
 
 /**
  * Executes a Direct Sale ("Buy It Now") purchase atomically in a Firestore transaction:
@@ -216,7 +216,30 @@ export async function markOrderShipped(
   await updateDoc(doc(db, 'orders', orderId), {
     status: 'SHIPPED',
     trackingNumber: trackingNumber.trim(),
-    carrier: carrier.trim() || 'Standard Shipping',
+    carrier: carrier.trim() || 'Chilexpress',
+    updatedAt: Date.now(),
+  });
+}
+
+export async function updateOrderLogistics(
+  orderId: string,
+  updates: {
+    status: OrderStatus;
+    carrier?: string | null;
+    trackingNumber?: string | null;
+    trackingUrl?: string | null;
+    dispatchNotes?: string | null;
+  }
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  await updateDoc(doc(db, 'orders', orderId), {
+    status: updates.status,
+    carrier: updates.carrier?.trim() || null,
+    trackingNumber: updates.trackingNumber?.trim() || null,
+    trackingUrl: updates.trackingUrl?.trim() || null,
+    dispatchNotes: updates.dispatchNotes?.trim() || null,
     updatedAt: Date.now(),
   });
 }

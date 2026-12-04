@@ -32,13 +32,16 @@ import { AdminCategoriesSettingsPanel } from './AdminCategoriesSettingsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
 import { AdminAuctionSchedulerPanel } from './AdminAuctionSchedulerPanel';
 import { AdminStoresPanel } from './AdminStoresPanel';
+import { AdminPaymentsPanel } from './AdminPaymentsPanel';
+import { AdminLogisticsPanel } from './AdminLogisticsPanel';
 
 type AdminTab =
   | 'active'
   | 'live_auctions'
   | 'scheduler'
   | 'ended_auctions'
-  | 'orders'
+  | 'logistics'
+  | 'payments'
   | 'stores'
   | 'settings'
   | 'admins';
@@ -235,7 +238,8 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
               'ended_auctions',
               `${dict.admin.tabEndedAuctions} (${endedAuctions.length})`,
             ],
-            ['orders', `${dict.admin.tabOrders} (${orders.length})`],
+            ['logistics', `Logística y Pedidos (${orders.length})`],
+            ['payments', 'Pagos (MercadoPago)'],
             ['stores', 'Tiendas'],
             ['settings', 'Categorías y Ajustes'],
             ['admins', 'Administradores'],
@@ -257,7 +261,11 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'stores' ? (
+      {activeTab === 'logistics' ? (
+        <AdminLogisticsPanel orders={orders} locale={locale} />
+      ) : activeTab === 'payments' ? (
+        <AdminPaymentsPanel />
+      ) : activeTab === 'stores' ? (
         <AdminStoresPanel listings={listings} />
       ) : activeTab === 'settings' ? (
         <AdminCategoriesSettingsPanel locale={locale} />
@@ -265,7 +273,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
         <AdminUsersPanel locale={locale} />
       ) : activeTab === 'scheduler' ? (
         <AdminAuctionSchedulerPanel listings={listings} locale={locale} />
-      ) : activeTab !== 'orders' ? (
+      ) : (
         displayedListings.length === 0 ? (
           <div className="rounded-2xl border border-vault-border bg-vault-surface p-12 text-center text-sm text-slate-400">
             {dict.admin.noItems}
@@ -377,79 +385,6 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
             ))}
           </div>
         )
-      ) : orders.length === 0 ? (
-        <div className="rounded-2xl border border-vault-border bg-vault-surface p-12 text-center text-sm text-slate-400">
-          {dict.admin.noItems}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {orders.map((order) => (
-            <div
-              key={order.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-vault-border bg-vault-card p-5 sm:flex-row sm:items-center"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs text-slate-400">
-                    #{order.id.slice(0, 8)}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      order.status === 'SHIPPED' || order.status === 'DELIVERED'
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-amber-500/15 text-amber-300'
-                    }`}
-                  >
-                    {dict.orderStatuses[order.status]}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                    {order.orderType === 'AUCTION_WIN' ? (
-                      <Gavel className="h-3 w-3 text-amber-400" />
-                    ) : (
-                      <Package className="h-3 w-3 text-emerald-400" />
-                    )}
-                    {formatDateTime(order.createdAt, locale)}
-                  </span>
-                </div>
-                <p className="text-sm font-bold text-white">
-                  {getLocalizedText(order.listingTitle, locale)} (Ã—
-                  {order.quantity})
-                </p>
-                <p className="text-xs text-slate-400">
-                  {order.buyerName} ({order.buyerEmail}) â€”{' '}
-                  {order.shippingAddress.street}, {order.shippingAddress.city},{' '}
-                  {order.shippingAddress.state}{' '}
-                  {order.shippingAddress.postalCode},{' '}
-                  {order.shippingAddress.country}
-                </p>
-                {order.trackingNumber && (
-                  <p className="text-xs font-medium text-red-300">
-                    {dict.account.tracking}: {order.carrier} â€”{' '}
-                    <span className="font-mono">{order.trackingNumber}</span>
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-4">
-                <span className="text-lg font-extrabold text-emerald-400">
-                  {formatPrice(order.totalAmount, locale)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShippingOrder(order);
-                    setTrackingNumber(order.trackingNumber ?? '');
-                    setCarrier(order.carrier ?? '');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
-                >
-                  <Truck className="h-4 w-4" />
-                  {dict.admin.markShipped}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
 
       {/* Create / Edit Listing Modal */}

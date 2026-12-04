@@ -316,6 +316,7 @@ const en: Dictionary = {
   orderStatuses: {
     PENDING_PAYMENT: 'Pending Payment (MercadoPago)',
     PAID: 'Paid - Processing',
+    PREPARING: 'Preparing Shipment',
     SHIPPED: 'Shipped',
     DELIVERED: 'Delivered',
     CANCELLED: 'Cancelled',
@@ -602,7 +603,8 @@ const es: Dictionary = {
   },
   orderStatuses: {
     PENDING_PAYMENT: 'Pendiente de Pago (MercadoPago)',
-    PAID: 'Pagado - Procesando',
+    PAID: 'Pagado - Por Preparar',
+    PREPARING: 'Preparando Despacho',
     SHIPPED: 'Enviado',
     DELIVERED: 'Entregado',
     CANCELLED: 'Cancelado',

@@ -25,6 +25,34 @@ export interface StoreSettings {
   defaultTheme?: ThemeMode;
 }
 
+export interface MercadoPagoSettings {
+  enabled: boolean;
+  mode: 'sandbox' | 'production';
+  publicKey: string;
+  statementDescriptor: string;
+  maxInstallments: number;
+  binaryMode: boolean;
+  excludeCashPayments: boolean;
+}
+
+export interface ShippingMethod {
+  id: string;
+  name: string;
+  description: string;
+  costClp: number;
+  estimatedDays: string;
+  isPickup?: boolean;
+  active: boolean;
+}
+
+export interface LogisticsSettings {
+  freeShippingEnabled: boolean;
+  freeShippingThresholdClp: number;
+  pickupAddress: string;
+  couriers: string[];
+  methods: ShippingMethod[];
+}
+
 export type UserRole = 'admin' | 'buyer';
 
 export interface UserProfile {
@@ -107,6 +135,7 @@ export interface Bid {
 export type OrderStatus =
   | 'PENDING_PAYMENT'
   | 'PAID'
+  | 'PREPARING'
   | 'SHIPPED'
   | 'DELIVERED'
   | 'CANCELLED';
@@ -131,14 +160,19 @@ export interface Order {
   orderType: 'BUY_NOW' | 'AUCTION_WIN';
   quantity: number;
   unitPrice: number; // CLP
-  totalAmount: number; // CLP
+  shippingCost?: number; // CLP
+  shippingMethodId?: string;
+  shippingMethodName?: string;
+  totalAmount: number; // CLP (items + shipping)
   status: OrderStatus;
   paymentProvider?: 'MERCADOPAGO';
   mpPreferenceId?: string | null;
   mpPaymentId?: string | null;
   shippingAddress: ShippingAddress;
   trackingNumber?: string | null;
+  trackingUrl?: string | null;
   carrier?: string | null;
+  dispatchNotes?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -187,6 +221,50 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCurrency: 'CLP',
   usdToClpRate: 950,
   defaultTheme: 'dark',
+};
+
+export const DEFAULT_MERCADOPAGO_SETTINGS: MercadoPagoSettings = {
+  enabled: true,
+  mode: 'sandbox',
+  publicKey: '',
+  statementDescriptor: 'MASO GAMES',
+  maxInstallments: 6,
+  binaryMode: false,
+  excludeCashPayments: false,
+};
+
+export const DEFAULT_LOGISTICS_SETTINGS: LogisticsSettings = {
+  freeShippingEnabled: true,
+  freeShippingThresholdClp: 150000,
+  pickupAddress: 'Providencia, Santiago, Chile (coordinar horario tras el pago)',
+  couriers: ['Chilexpress', 'Starken', 'Blue Express', 'CorreosChile', 'Retiro en Tienda'],
+  methods: [
+    {
+      id: 'rm-delivery',
+      name: 'Despacho Región Metropolitana',
+      description: 'Envío a domicilio dentro de Santiago / RM',
+      costClp: 3990,
+      estimatedDays: '1-2 días hábiles',
+      active: true,
+    },
+    {
+      id: 'regiones-courier',
+      name: 'Envío a Regiones (Courier)',
+      description: 'Despacho asegurado vía Chilexpress, Starken o Blue Express',
+      costClp: 6990,
+      estimatedDays: '2-5 días hábiles',
+      active: true,
+    },
+    {
+      id: 'store-pickup',
+      name: 'Retiro en Tienda',
+      description: 'Retira tu pedido sin costo en nuestra tienda',
+      costClp: 0,
+      estimatedDays: 'Mismo día / coordinar',
+      isPickup: true,
+      active: true,
+    },
+  ],
 };
 
 export const CONDITIONS: ItemCondition[] = [

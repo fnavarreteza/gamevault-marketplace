@@ -114,7 +114,7 @@ service cloud.firestore {
         && order.quantity <= beforeListing.stock
         && order.unitPrice == beforeListing.price
         && order.totalAmount >= (beforeListing.price * order.quantity) - 1
-        && order.totalAmount <= (beforeListing.price * order.quantity) + 1;
+        && order.totalAmount <= (beforeListing.price * order.quantity) + 100000;
 
       let validAuctionWin = order.orderType == 'AUCTION_WIN'
         && beforeListing.listingType == 'AUCTION'
@@ -122,7 +122,8 @@ service cloud.firestore {
         && !(beforeListing.auctionOrderCreated == true)
         && order.quantity == 1
         && order.unitPrice == beforeListing.currentBid
-        && order.totalAmount == beforeListing.currentBid;
+        && order.totalAmount >= beforeListing.currentBid
+        && order.totalAmount <= beforeListing.currentBid + 100000;
 
       return isSignedIn()
         && order.buyerId == request.auth.uid

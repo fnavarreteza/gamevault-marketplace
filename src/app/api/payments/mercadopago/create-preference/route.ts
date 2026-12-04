@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       listingId?: string;
       orderType?: 'BUY_NOW' | 'AUCTION_WIN';
       quantity?: number;
+      shippingMethodId?: string;
       shippingAddress?: ShippingAddress;
     };
 
@@ -127,7 +128,77 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Precio inválido.' }, { status: 400 });
     }
 
-    const totalAmountClp = unitPriceClp * quantity;
+    // Load admin payment & logistics settings from Firestore (fallback to defaults if not created yet)
+    const [payRes, logRes] = await Promise.all([
+      fetch(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          projectId
+        )}/databases/(default)/documents/settings/payments`,
+        { cache: 'no-store' }
+      ),
+      fetch(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          projectId
+        )}/databases/(default)/documents/settings/logistics`,
+        { cache: 'no-store' }
+      ),
+    ]);
+
+    let mpStatementDescriptor = 'MASO GAMES';
+    let mpMaxInstallments = 6;
+    let mpBinaryMode = false;
+    let mpExcludeCash = false;
+    let mpMode: 'sandbox' | 'production' = mpAccessToken.startsWith('TEST-')
+      ? 'sandbox'
+      : 'production';
+
+    if (payRes.ok) {
+      const pDoc = (await payRes.json()) as { fields?: Record<string, FirestoreField> };
+      const pf = pDoc.fields ?? {};
+      if (pf.enabled?.booleanValue === false) {
+        return NextResponse.json(
+          { error: 'Los pagos con MercadoPago están temporalmente deshabilitados por el administrador.' },
+          { status: 503 }
+        );
+      }
+      if (readString(pf.statementDescriptor)) {
+        mpStatementDescriptor = readString(pf.statementDescriptor);
+      }
+      if (readNumber(pf.maxInstallments) > 0) {
+        mpMaxInstallments = Math.min(24, Math.max(1, Math.round(readNumber(pf.maxInstallments))));
+      }
+      mpBinaryMode = Boolean(pf.binaryMode?.booleanValue);
+      mpExcludeCash = Boolean(pf.excludeCashPayments?.booleanValue);
+      if (readString(pf.mode) === 'production' || readString(pf.mode) === 'sandbox') {
+        mpMode = readString(pf.mode) as 'sandbox' | 'production';
+      }
+    }
+
+    const subtotalClp = unitPriceClp * quantity;
+    let shippingCostClp = 0;
+    let shippingMethodName = 'Despacho Estándar';
+
+    if (logRes.ok) {
+      const lDoc = (await logRes.json()) as { fields?: Record<string, FirestoreField> };
+      const lf = lDoc.fields ?? {};
+      const freeEnabled = Boolean(lf.freeShippingEnabled?.booleanValue);
+      const freeThreshold = readNumber(lf.freeShippingThresholdClp);
+      const rawMethods = lf.methods?.arrayValue?.values ?? [];
+      const matched =
+        rawMethods.find(
+          (v) => readString(v.mapValue?.fields?.id) === body.shippingMethodId
+        ) ?? rawMethods[0];
+      if (matched?.mapValue?.fields) {
+        const mf = matched.mapValue.fields;
+        shippingMethodName = readString(mf.name) || shippingMethodName;
+        const isPickup = Boolean(mf.isPickup?.booleanValue);
+        const rawCost = Math.round(readNumber(mf.costClp));
+        shippingCostClp =
+          isPickup || (freeEnabled && subtotalClp >= freeThreshold) ? 0 : rawCost;
+      }
+    }
+
+    const totalAmountClp = subtotalClp + shippingCostClp;
     const orderId = `mp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     // Resolve site origin for MercadoPago redirect URLs & webhook
@@ -138,21 +209,39 @@ export async function POST(request: Request) {
     const isHttps = proto === 'https';
 
     // 2. Create MercadoPago Checkout Pro Preference (CLP)
+    const mpItems: Record<string, unknown>[] = [
+      {
+        id: listingId,
+        title: titleEs.slice(0, 250),
+        quantity,
+        currency_id: 'CLP',
+        unit_price: unitPriceClp,
+        picture_url: firstImage || undefined,
+      },
+    ];
+    if (shippingCostClp > 0) {
+      mpItems.push({
+        id: 'shipping',
+        title: `Envío: ${shippingMethodName}`,
+        quantity: 1,
+        currency_id: 'CLP',
+        unit_price: shippingCostClp,
+      });
+    }
+
     const mpPayload: Record<string, unknown> = {
-      items: [
-        {
-          id: listingId,
-          title: titleEs.slice(0, 250),
-          quantity,
-          currency_id: 'CLP',
-          unit_price: unitPriceClp,
-          picture_url: firstImage || undefined,
-        },
-      ],
+      items: mpItems,
       payer: {
         email: userCheck.email,
         name: shippingAddress.fullName,
       },
+      payment_methods: {
+        installments: mpMaxInstallments,
+        ...(mpExcludeCash
+          ? { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] }
+          : {}),
+      },
+      binary_mode: mpBinaryMode,
       external_reference: orderId,
       metadata: {
         order_id: orderId,
@@ -166,7 +255,7 @@ export async function POST(request: Request) {
         failure: `${origin}/es/account?payment=failure&order=${orderId}`,
         pending: `${origin}/es/account?payment=pending&order=${orderId}`,
       },
-      statement_descriptor: 'MASO GAMES',
+      statement_descriptor: mpStatementDescriptor,
     };
 
     if (isHttps) {
@@ -219,6 +308,9 @@ export async function POST(request: Request) {
         orderType: { stringValue: orderType },
         quantity: { integerValue: String(quantity) },
         unitPrice: { integerValue: String(unitPriceClp) },
+        shippingCost: { integerValue: String(shippingCostClp) },
+        shippingMethodId: { stringValue: body.shippingMethodId || 'standard' },
+        shippingMethodName: { stringValue: shippingMethodName },
         totalAmount: { integerValue: String(totalAmountClp) },
         status: { stringValue: 'PENDING_PAYMENT' },
         paymentProvider: { stringValue: 'MERCADOPAGO' },
@@ -267,7 +359,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const useSandbox = mpAccessToken.startsWith('TEST-');
+    const useSandbox = mpMode === 'sandbox' || mpAccessToken.startsWith('TEST-');
     return NextResponse.json({
       orderId,
       preferenceId: mpData.id,

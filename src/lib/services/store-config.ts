@@ -12,8 +12,12 @@ import { db, isFirebaseConfigured } from '@/lib/firebase';
 import {
   Category,
   DEFAULT_CATEGORIES,
+  DEFAULT_LOGISTICS_SETTINGS,
+  DEFAULT_MERCADOPAGO_SETTINGS,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_STORES,
+  LogisticsSettings,
+  MercadoPagoSettings,
   Store,
   StoreSettings,
 } from '@/types/marketplace';
@@ -186,4 +190,112 @@ export async function deleteStore(storeId: string): Promise<void> {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
   await deleteDoc(doc(db, 'stores', storeId));
+}
+
+export function subscribeToMercadoPagoSettings(
+  callback: (settings: MercadoPagoSettings) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured || !db) {
+    callback(DEFAULT_MERCADOPAGO_SETTINGS);
+    return () => {};
+  }
+
+  return onSnapshot(
+    doc(db, 'settings', 'payments'),
+    (snap) => {
+      if (!snap.exists()) {
+        callback(DEFAULT_MERCADOPAGO_SETTINGS);
+        return;
+      }
+      const data = snap.data() as Partial<MercadoPagoSettings>;
+      callback({
+        ...DEFAULT_MERCADOPAGO_SETTINGS,
+        ...data,
+        mode: data.mode === 'production' ? 'production' : 'sandbox',
+        maxInstallments: Number(data.maxInstallments) || 6,
+      });
+    },
+    () => callback(DEFAULT_MERCADOPAGO_SETTINGS)
+  );
+}
+
+export async function updateMercadoPagoSettings(
+  settings: MercadoPagoSettings
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  await setDoc(
+    doc(db, 'settings', 'payments'),
+    {
+      enabled: Boolean(settings.enabled),
+      mode: settings.mode === 'production' ? 'production' : 'sandbox',
+      publicKey: (settings.publicKey || '').trim(),
+      statementDescriptor: (settings.statementDescriptor || 'MASO GAMES').trim().slice(0, 22),
+      maxInstallments: Math.max(1, Math.min(24, Math.floor(Number(settings.maxInstallments) || 6))),
+      binaryMode: Boolean(settings.binaryMode),
+      excludeCashPayments: Boolean(settings.excludeCashPayments),
+    },
+    { merge: true }
+  );
+}
+
+export function subscribeToLogisticsSettings(
+  callback: (settings: LogisticsSettings) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured || !db) {
+    callback(DEFAULT_LOGISTICS_SETTINGS);
+    return () => {};
+  }
+
+  return onSnapshot(
+    doc(db, 'settings', 'logistics'),
+    (snap) => {
+      if (!snap.exists()) {
+        callback(DEFAULT_LOGISTICS_SETTINGS);
+        return;
+      }
+      const data = snap.data() as Partial<LogisticsSettings>;
+      callback({
+        ...DEFAULT_LOGISTICS_SETTINGS,
+        ...data,
+        methods:
+          Array.isArray(data.methods) && data.methods.length > 0
+            ? data.methods
+            : DEFAULT_LOGISTICS_SETTINGS.methods,
+        couriers:
+          Array.isArray(data.couriers) && data.couriers.length > 0
+            ? data.couriers
+            : DEFAULT_LOGISTICS_SETTINGS.couriers,
+      });
+    },
+    () => callback(DEFAULT_LOGISTICS_SETTINGS)
+  );
+}
+
+export async function updateLogisticsSettings(
+  settings: LogisticsSettings
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  await setDoc(
+    doc(db, 'settings', 'logistics'),
+    {
+      freeShippingEnabled: Boolean(settings.freeShippingEnabled),
+      freeShippingThresholdClp: Math.max(0, Math.round(Number(settings.freeShippingThresholdClp) || 0)),
+      pickupAddress: (settings.pickupAddress || '').trim(),
+      couriers: settings.couriers.map((c) => c.trim()).filter(Boolean),
+      methods: settings.methods.map((m) => ({
+        id: m.id,
+        name: m.name.trim(),
+        description: (m.description || '').trim(),
+        costClp: Math.max(0, Math.round(Number(m.costClp) || 0)),
+        estimatedDays: (m.estimatedDays || '').trim(),
+        isPickup: Boolean(m.isPickup),
+        active: Boolean(m.active),
+      })),
+    },
+    { merge: true }
+  );
 }

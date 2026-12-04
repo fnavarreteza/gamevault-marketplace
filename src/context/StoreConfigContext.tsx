@@ -5,6 +5,8 @@ import { getLocalizedText } from '@/i18n/get-localized';
 import { formatCurrency } from '@/lib/format';
 import {
   subscribeToCategories,
+  subscribeToLogisticsSettings,
+  subscribeToMercadoPagoSettings,
   subscribeToStoreSettings,
   subscribeToStores,
 } from '@/lib/services/store-config';
@@ -12,9 +14,13 @@ import {
   Category,
   CurrencyCode,
   DEFAULT_CATEGORIES,
+  DEFAULT_LOGISTICS_SETTINGS,
+  DEFAULT_MERCADOPAGO_SETTINGS,
   DEFAULT_STORE_SETTINGS,
   DEFAULT_STORES,
   Locale,
+  LogisticsSettings,
+  MercadoPagoSettings,
   Store,
   StoreSettings,
   ThemeMode,
@@ -29,6 +35,8 @@ interface StoreConfigContextValue {
   stores: Store[];
   activeStores: Store[];
   settings: StoreSettings;
+  paymentSettings: MercadoPagoSettings;
+  logisticsSettings: LogisticsSettings;
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
   theme: ThemeMode;
@@ -45,6 +53,8 @@ const StoreConfigContext = createContext<StoreConfigContextValue>({
   stores: DEFAULT_STORES,
   activeStores: DEFAULT_STORES,
   settings: DEFAULT_STORE_SETTINGS,
+  paymentSettings: DEFAULT_MERCADOPAGO_SETTINGS,
+  logisticsSettings: DEFAULT_LOGISTICS_SETTINGS,
   currency: 'CLP',
   setCurrency: () => {},
   theme: 'dark',
@@ -59,6 +69,12 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [stores, setStores] = useState<Store[]>(DEFAULT_STORES);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
+  const [paymentSettings, setPaymentSettings] = useState<MercadoPagoSettings>(
+    DEFAULT_MERCADOPAGO_SETTINGS
+  );
+  const [logisticsSettings, setLogisticsSettings] = useState<LogisticsSettings>(
+    DEFAULT_LOGISTICS_SETTINGS
+  );
   const [currency, setCurrencyState] = useState<CurrencyCode>('CLP');
   const [userOverrodeCurrency, setUserOverrodeCurrency] = useState(false);
   const [theme, setThemeState] = useState<ThemeMode>('dark');
@@ -88,6 +104,8 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     const unsubCats = subscribeToCategories(setCategories);
     const unsubStores = subscribeToStores(setStores);
+    const unsubPayments = subscribeToMercadoPagoSettings(setPaymentSettings);
+    const unsubLogistics = subscribeToLogisticsSettings(setLogisticsSettings);
     const unsubSettings = subscribeToStoreSettings((next) => {
       setSettings(next);
       if (!userOverrodeCurrency) {
@@ -100,6 +118,8 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
     return () => {
       unsubCats();
       unsubStores();
+      unsubPayments();
+      unsubLogistics();
       unsubSettings();
     };
   }, [userOverrodeCurrency, userOverrodeTheme]);
@@ -154,6 +174,8 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
         stores,
         activeStores,
         settings,
+        paymentSettings,
+        logisticsSettings,
         currency,
         setCurrency,
         theme,

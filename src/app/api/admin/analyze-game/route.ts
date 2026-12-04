@@ -37,6 +37,8 @@ const VALID_REGIONS = new Set<RegionCode>([
   'NTSC-J',
 ]);
 
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
 export async function POST(request: Request) {
   const authCheck = await verifyAdminRequest(request);
   if (!authCheck.ok) {
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
       {
         error: 'GEMINI_NOT_CONFIGURED',
         message:
-          'GEMINI_API_KEY is not configured on the server. Add it to .env.local or Cloud Run env vars to enable AI photo analysis, or enter the game title manually to look up PriceCharting prices.',
+          'GEMINI_API_KEY is not configured on the server. Set it on Cloud Run via ./deploy/06-set-api-keys.sh (or in .env.local for local dev).',
       },
       { status: 503 }
     );
@@ -67,8 +69,8 @@ export async function POST(request: Request) {
     }
 
     // Strip data URL prefix if present
-    const cleanBase64 = body.imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
-    if (cleanBase64.length > 6_000_000) {
+    const cleanBase64 = body.imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    if (cleanBase64.length > 8_000_000) {
       return NextResponse.json({ error: 'Image payload too large' }, { status: 413 });
     }
 
@@ -103,59 +105,84 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
   }
 }`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-        geminiApiKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: mimeType,
-                    data: cleanBase64,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-          },
-        }),
-        cache: 'no-store',
-      }
-    );
+    let lastStatus = 502;
+    let lastErrorMessage = 'AI image analysis failed.';
+    let rawText = '';
 
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error('Gemini API error:', geminiRes.status, errText);
+    for (const model of GEMINI_MODELS) {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          geminiApiKey
+        )}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: cleanBase64,
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json',
+            },
+          }),
+          cache: 'no-store',
+        }
+      );
+
+      if (geminiRes.ok) {
+        const geminiJson = (await geminiRes.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+        rawText =
+          geminiJson.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text ?? '')
+            .join('\n')
+            .trim() ?? '';
+        if (rawText) break;
+      } else {
+        lastStatus = geminiRes.status;
+        try {
+          const errJson = (await geminiRes.json()) as {
+            error?: { message?: string };
+          };
+          lastErrorMessage =
+            errJson.error?.message || `Gemini API error (HTTP ${geminiRes.status})`;
+        } catch {
+          lastErrorMessage = `Gemini API error (HTTP ${geminiRes.status})`;
+        }
+        console.error(`Gemini (${model}) failed:`, geminiRes.status, lastErrorMessage);
+      }
+    }
+
+    if (!rawText) {
       return NextResponse.json(
-        { error: 'AI image analysis failed. Please try again or enter details manually.' },
+        { error: lastErrorMessage },
+        { status: lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502 }
+      );
+    }
+
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return NextResponse.json(
+        { error: 'AI returned an unexpected format. Please try a clearer photo.' },
         { status: 502 }
       );
     }
 
-    const geminiJson = (await geminiRes.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    const cleanedJson = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-
-    const parsed = JSON.parse(cleanedJson) as Partial<AnalyzedGameResult>;
+    const parsed = JSON.parse(jsonMatch[0]) as Partial<AnalyzedGameResult>;
 
     const result: AnalyzedGameResult = {
       gameName: parsed.gameName?.trim() || body.hint?.trim() || '',
@@ -187,7 +214,7 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
   } catch (err) {
     console.error('Analyze game error:', err);
     return NextResponse.json(
-      { error: 'Failed to analyze game photo.' },
+      { error: 'Failed to analyze game photo. Please try again.' },
       { status: 500 }
     );
   }

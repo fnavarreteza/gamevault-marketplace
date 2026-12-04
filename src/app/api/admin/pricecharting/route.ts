@@ -11,13 +11,50 @@ export interface PriceChartingResult {
   url: string;
 }
 
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+function sanitizePrice(v: unknown): number | null {
+  if (v == null || v === '') return null;
+  const cleaned = typeof v === 'string' ? v.replace(/[^0-9.]/g, '') : v;
+  const n = typeof cleaned === 'number' ? cleaned : Number(cleaned);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
 /**
- * Fetches reference prices from PriceCharting.com via sanctioned methods:
- * 1. Official PriceCharting JSON API when PRICECHARTING_API_KEY is configured.
- * 2. Gemini 2.5 Flash with Google Search Grounding (querying PriceCharting.com)
- *    when GEMINI_API_KEY is configured.
- * 3. Direct PriceCharting.com search link fallback when neither key is set.
+ * Fallback prose extractor in case Gemini grounded search responds with text
+ * like "Loose: $45.00, Complete (CIB): $75.00, New: $120.00" instead of strict JSON.
  */
+function extractPricesFromProse(
+  text: string,
+  query: string,
+  searchUrl: string
+): PriceChartingResult[] {
+  const looseMatch = text.match(/loose[^0-9$]{0,20}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+  const cibMatch = text.match(/(?:cib|complete)[^0-9$]{0,25}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+  const newMatch = text.match(/(?:new|sealed)[^0-9$]{0,20}\$?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
+  const urlMatch = text.match(/https:\/\/www\.pricecharting\.com\/game\/[^\s)"'\]]+/i);
+
+  const loosePrice = looseMatch ? sanitizePrice(looseMatch[1]) : null;
+  const cibPrice = cibMatch ? sanitizePrice(cibMatch[1]) : null;
+  const newPrice = newMatch ? sanitizePrice(newMatch[1]) : null;
+
+  if (loosePrice == null && cibPrice == null && newPrice == null) {
+    return [];
+  }
+
+  return [
+    {
+      id: 'grounded-prose-0',
+      productName: query,
+      consoleName: 'PriceCharting.com',
+      loosePrice,
+      cibPrice,
+      newPrice,
+      url: urlMatch ? urlMatch[0] : searchUrl,
+    },
+  ];
+}
+
 async function lookupPriceChartingOfficialApi(
   query: string,
   apiKey: string,
@@ -49,7 +86,6 @@ async function lookupPriceChartingOfficialApi(
     id: String(p.id ?? ''),
     productName: p['product-name'] ?? query,
     consoleName: p['console-name'] ?? '',
-    // Official PriceCharting API returns prices in cents
     loosePrice:
       typeof p['loose-price'] === 'number' && p['loose-price'] > 0
         ? Math.round(p['loose-price']) / 100
@@ -72,9 +108,9 @@ async function lookupPriceChartingViaGeminiSearch(
   query: string,
   geminiKey: string,
   searchUrl: string
-): Promise<PriceChartingResult[]> {
-  const prompt = `Search pricecharting.com for the video game or gaming item: "${query}".
-Return ONLY a valid JSON object (no markdown fences) with up to 3 matching editions in this exact format:
+): Promise<{ results: PriceChartingResult[]; warning?: string }> {
+  const prompt = `Use Google Search to look up the current market prices on pricecharting.com for the video game or accessory: "${query}".
+Return ONLY a valid JSON object (no markdown fences, no commentary) with up to 3 matching editions:
 {
   "results": [
     {
@@ -87,75 +123,101 @@ Return ONLY a valid JSON object (no markdown fences) with up to 3 matching editi
     }
   ]
 }
-Use null for any price tier you cannot confirm from PriceCharting.com search results. Prices must be USD numbers.`;
+Use USD numeric values (no dollar signs) or null if a tier is unavailable.`;
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      geminiKey
-    )}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: {
-          temperature: 0.1,
-        },
-      }),
-      cache: 'no-store',
+  let lastWarning: string | undefined;
+
+  for (const model of GEMINI_MODELS) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        geminiKey
+      )}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: {
+            temperature: 0.1,
+          },
+        }),
+        cache: 'no-store',
+      }
+    );
+
+    if (!res.ok) {
+      try {
+        const errJson = (await res.json()) as { error?: { message?: string } };
+        lastWarning = errJson.error?.message || `Gemini search HTTP ${res.status}`;
+      } catch {
+        lastWarning = `Gemini search HTTP ${res.status}`;
+      }
+      console.error(`PriceCharting Gemini (${model}) error:`, res.status, lastWarning);
+      continue;
     }
-  );
 
-  if (!res.ok) return [];
-
-  const json = (await res.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-  };
-
-  const rawText =
-    json.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('\n')
-      .trim() ?? '';
-
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return [];
-
-  try {
-    const parsed = JSON.parse(jsonMatch[0]) as {
-      results?: Array<{
-        productName?: string;
-        consoleName?: string;
-        loosePrice?: number | null;
-        cibPrice?: number | null;
-        newPrice?: number | null;
-        url?: string;
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
       }>;
     };
 
-    const sanitizePrice = (v: unknown): number | null => {
-      const n = typeof v === 'number' ? v : Number(v);
-      return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
-    };
+    const rawText =
+      json.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? '')
+        .join('\n')
+        .trim() ?? '';
 
-    return (parsed.results ?? []).slice(0, 5).map((item, idx) => ({
-      id: `grounded-${idx}`,
-      productName: item.productName?.trim() || query,
-      consoleName: item.consoleName?.trim() || '',
-      loosePrice: sanitizePrice(item.loosePrice),
-      cibPrice: sanitizePrice(item.cibPrice),
-      newPrice: sanitizePrice(item.newPrice),
-      url:
-        item.url && item.url.startsWith('https://www.pricecharting.com/')
-          ? item.url
-          : searchUrl,
-    }));
-  } catch {
-    return [];
+    if (!rawText) continue;
+
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        const parsed = JSON.parse(jsonMatch[0]) as {
+          results?: Array<{
+            productName?: string;
+            consoleName?: string;
+            loosePrice?: unknown;
+            cibPrice?: unknown;
+            newPrice?: unknown;
+            url?: string;
+          }>;
+        };
+
+        const mapped: PriceChartingResult[] = (parsed.results ?? [])
+          .slice(0, 5)
+          .map((item, idx) => ({
+            id: `grounded-${idx}`,
+            productName: item.productName?.trim() || query,
+            consoleName: item.consoleName?.trim() || '',
+            loosePrice: sanitizePrice(item.loosePrice),
+            cibPrice: sanitizePrice(item.cibPrice),
+            newPrice: sanitizePrice(item.newPrice),
+            url:
+              item.url && item.url.startsWith('https://www.pricecharting.com/')
+                ? item.url
+                : searchUrl,
+          }))
+          .filter(
+            (r) => r.loosePrice != null || r.cibPrice != null || r.newPrice != null
+          );
+
+        if (mapped.length > 0) {
+          return { results: mapped };
+        }
+      } catch {
+        // Fall through to prose extraction
+      }
+    }
+
+    const proseResults = extractPricesFromProse(rawText, query, searchUrl);
+    if (proseResults.length > 0) {
+      return { results: proseResults };
+    }
   }
+
+  return { results: [], warning: lastWarning };
 }
 
 export async function POST(request: Request) {
@@ -193,12 +255,17 @@ export async function POST(request: Request) {
 
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
     if (geminiKey) {
-      const results = await lookupPriceChartingViaGeminiSearch(
+      const { results, warning } = await lookupPriceChartingViaGeminiSearch(
         combinedQuery,
         geminiKey,
         searchUrl
       );
-      return NextResponse.json({ source: 'gemini_search', results, searchUrl });
+      return NextResponse.json({
+        source: 'gemini_search',
+        results,
+        searchUrl,
+        warning,
+      });
     }
 
     return NextResponse.json({

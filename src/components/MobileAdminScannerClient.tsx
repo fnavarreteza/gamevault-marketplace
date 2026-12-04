@@ -69,6 +69,8 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const [photos, setPhotos] = useState<LocalPhoto[]>([]);
   const [analyzing, setAnalyzing] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuccess, setAiSuccess] = useState<string | null>(null);
 
   // Step 2: PriceCharting lookup
   const [pcQuery, setPcQuery] = useState('');
@@ -78,6 +80,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const [selectedPcIndex, setSelectedPcIndex] = useState(0);
   const [pcSearchUrl, setPcSearchUrl] = useState<string | null>(null);
   const [pcSearchedOnce, setPcSearchedOnce] = useState(false);
+  const [pcNotice, setPcNotice] = useState<string | null>(null);
 
   // Step 3: Listing form fields
   const [listingType, setListingType] = useState<ListingType>('BUY_NOW');
@@ -142,6 +145,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
     if (!q) return;
     setSearchingPrice(true);
     setPcSearchedOnce(true);
+    setPcNotice(null);
     setError(null);
 
     try {
@@ -155,11 +159,13 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
       const data = (await res.json()) as {
         results?: PriceChartingResult[];
         searchUrl?: string;
+        needsApiKey?: boolean;
+        warning?: string;
         error?: string;
       };
 
       if (!res.ok) {
-        setError(data.error || dict.errors.generic);
+        setPcNotice(data.error || dict.errors.generic);
         return;
       }
 
@@ -167,6 +173,16 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
       setPcResults(list);
       setSelectedPcIndex(0);
       setPcSearchUrl(data.searchUrl ?? null);
+
+      if (data.needsApiKey) {
+        setPcNotice(
+          locale === 'es'
+            ? 'Configura GEMINI_API_KEY (o PRICECHARTING_API_KEY) en Cloud Run con ./deploy/06-set-api-keys.sh para traer precios automáticamente, o toca el enlace de abajo para verlos en PriceCharting.com.'
+            : 'Set GEMINI_API_KEY (or PRICECHARTING_API_KEY) on Cloud Run using ./deploy/06-set-api-keys.sh to pull prices automatically, or tap below to view on PriceCharting.com.'
+        );
+      } else if (data.warning && list.length === 0) {
+        setPcNotice(data.warning);
+      }
 
       // Auto-suggest CIB or Loose price into price field if found
       const top = list[0];
@@ -176,7 +192,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         setStartingBid(String(Math.max(1, Math.round(suggested * 0.7))));
       }
     } catch {
-      setError(dict.errors.generic);
+      setPcNotice(dict.errors.generic);
     } finally {
       setSearchingPrice(false);
     }
@@ -184,21 +200,31 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
 
   const handleAnalyzePhoto = async () => {
     if (photos.length === 0) {
-      setError(t.photoRequired);
+      setAiError(t.photoRequired);
       return;
     }
 
     setAnalyzing(true);
     setError(null);
+    setAiError(null);
     setAiNotice(null);
+    setAiSuccess(null);
 
     try {
       // Compress primary photo to ~1024px for fast mobile upload to Gemini Vision
-      const compressed = await compressImageFile(photos[0].file, {
-        maxDimension: 1024,
-        quality: 0.78,
-      });
-      const imageBase64 = await fileToBase64(compressed.file);
+      // Fall back to raw file if browser canvas cannot decode format (e.g., HEIC)
+      let fileToSend = photos[0].file;
+      try {
+        const compressed = await compressImageFile(photos[0].file, {
+          maxDimension: 1024,
+          quality: 0.78,
+        });
+        fileToSend = compressed.file;
+      } catch {
+        // Keep original file if canvas decode fails
+      }
+
+      const imageBase64 = await fileToBase64(fileToSend);
       const headers = await getAuthHeaders();
 
       const res = await fetch('/api/admin/analyze-game', {
@@ -206,7 +232,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         headers,
         body: JSON.stringify({
           imageBase64,
-          mimeType: compressed.file.type,
+          mimeType: fileToSend.type || 'image/jpeg',
           hint: pcQuery.trim() || undefined,
         }),
       });
@@ -222,7 +248,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
       }
 
       if (!res.ok) {
-        setError(data.error || dict.errors.generic);
+        setAiError(data.error || data.message || dict.errors.generic);
         return;
       }
 
@@ -240,12 +266,17 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
       const detectedConsole = data.consoleName || '';
       setPcQuery(detectedName);
       setPcConsoleHint(detectedConsole);
+      setAiSuccess(
+        detectedConsole
+          ? `${detectedName} (${detectedConsole})`
+          : detectedName
+      );
 
       if (detectedName) {
         await runPriceChartingSearch(detectedName, detectedConsole);
       }
-    } catch {
-      setError(dict.errors.generic);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : dict.errors.generic);
     } finally {
       setAnalyzing(false);
     }
@@ -521,9 +552,21 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
           )}
         </button>
 
+        {aiSuccess && (
+          <p className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-300">
+            ✓ {aiSuccess}
+          </p>
+        )}
+
         {aiNotice && (
           <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
             {aiNotice}
+          </p>
+        )}
+
+        {aiError && (
+          <p className="rounded-xl border border-red-500/40 bg-red-500/15 p-3 text-xs font-medium text-red-200">
+            {aiError}
           </p>
         )}
       </section>
@@ -640,7 +683,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
           </div>
         ) : pcSearchedOnce && !searchingPrice ? (
           <div className="rounded-xl border border-vault-border bg-vault-bg p-3 text-xs text-slate-300 space-y-2">
-            <p>{t.noPriceMatches}</p>
+            <p>{pcNotice || t.noPriceMatches}</p>
             {pcSearchUrl && (
               <a
                 href={pcSearchUrl}
@@ -653,6 +696,10 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
               </a>
             )}
           </div>
+        ) : pcNotice ? (
+          <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+            {pcNotice}
+          </p>
         ) : null}
       </section>
 

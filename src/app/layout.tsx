@@ -30,8 +30,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen flex flex-col bg-[#d5d8dc] text-[#1f2329]">
+    <html lang="es">
+      <body className="min-h-screen flex flex-col">
         {children}
       </body>
     </html>

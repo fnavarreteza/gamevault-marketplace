@@ -8,8 +8,10 @@ import {
   Globe,
   LogOut,
   Menu,
+  Moon,
   ShieldCheck,
   ShoppingBag,
+  Sun,
   User,
   X,
 } from 'lucide-react';
@@ -26,7 +28,7 @@ interface NavbarProps {
 export function Navbar({ locale }: NavbarProps) {
   const dict = getDictionary(locale);
   const { user, profile, isAdmin, signOut } = useAuth();
-  const { currency, setCurrency } = useStoreConfig();
+  const { currency, setCurrency, theme, toggleTheme } = useStoreConfig();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -97,6 +99,29 @@ export function Navbar({ locale }: NavbarProps) {
 
         {/* Right Controls */}
         <div className="hidden md:flex items-center gap-2.5">
+          {/* Light / Dark Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={
+              theme === 'light'
+                ? locale === 'es'
+                  ? 'Cambiar a tema oscuro'
+                  : 'Switch to dark theme'
+                : locale === 'es'
+                ? 'Cambiar a tema claro'
+                : 'Switch to light theme'
+            }
+            aria-label="Toggle Theme"
+            className="rounded-lg border border-vault-border bg-vault-surface p-2 text-slate-300 hover:border-red-500 transition"
+          >
+            {theme === 'light' ? (
+              <Moon className="h-4 w-4 text-slate-700" />
+            ) : (
+              <Sun className="h-4 w-4 text-amber-300" />
+            )}
+          </button>
+
           {/* Currency Selector (USD / CLP) */}
           <div
             className="flex items-center rounded-lg border border-vault-border bg-vault-surface p-0.5"
@@ -231,6 +256,29 @@ export function Navbar({ locale }: NavbarProps) {
             >
               {dict.nav.buyNow}
             </Link>
+          </div>
+
+          <div className="flex items-center justify-between border-t border-vault-border pt-3">
+            <span className="text-xs font-medium text-slate-400">
+              {locale === 'es' ? 'Tema' : 'Theme'}
+            </span>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-vault-border bg-vault-card px-3 py-1 text-xs font-semibold text-slate-200"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon className="h-3.5 w-3.5" />
+                  {locale === 'es' ? 'Oscuro' : 'Dark'}
+                </>
+              ) : (
+                <>
+                  <Sun className="h-3.5 w-3.5 text-amber-300" />
+                  {locale === 'es' ? 'Claro' : 'Light'}
+                </>
+              )}
+            </button>
           </div>
 
           <div className="flex items-center justify-between border-t border-vault-border pt-3">

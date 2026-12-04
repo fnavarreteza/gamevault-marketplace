@@ -16,15 +16,18 @@ import {
   saveCategory,
   updateStoreSettings,
 } from '@/lib/services/store-config';
-import { Category, CurrencyCode, Locale } from '@/types/marketplace';
+import { Category, CurrencyCode, Locale, ThemeMode } from '@/types/marketplace';
 
 export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
   const isEs = locale === 'es';
-  const { categories, settings, setCurrency } = useStoreConfig();
+  const { categories, settings, setCurrency, setTheme } = useStoreConfig();
 
-  // Currency settings state
+  // Currency & theme settings state
   const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>(
     settings.defaultCurrency
+  );
+  const [defaultTheme, setDefaultTheme] = useState<ThemeMode>(
+    settings.defaultTheme ?? 'dark'
   );
   const [usdToClpRate, setUsdToClpRate] = useState<string>(
     String(settings.usdToClpRate)
@@ -45,6 +48,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     setDefaultCurrency(settings.defaultCurrency);
+    setDefaultTheme(settings.defaultTheme ?? 'dark');
     setUsdToClpRate(String(settings.usdToClpRate));
   }, [settings]);
 
@@ -58,8 +62,10 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
       await updateStoreSettings({
         defaultCurrency,
         usdToClpRate: rate,
+        defaultTheme,
       });
       setCurrency(defaultCurrency);
+      setTheme(defaultTheme);
       setSettingsSaved(true);
     } catch (err) {
       setError(
@@ -180,7 +186,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
 
         <form
           onSubmit={handleSaveCurrency}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end"
         >
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
@@ -193,8 +199,8 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
               }
               className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
             >
-              <option value="USD">USD — US Dollar ($)</option>
               <option value="CLP">CLP — Peso Chileno ($ CLP)</option>
+              <option value="USD">USD — US Dollar ($)</option>
             </select>
           </div>
 
@@ -215,6 +221,24 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
             />
           </div>
 
+          <div>
+            <label className="mb-1 block text-xs font-medium text-slate-300">
+              {isEs ? 'Tema Predeterminado' : 'Default Theme'}
+            </label>
+            <select
+              value={defaultTheme}
+              onChange={(e) => setDefaultTheme(e.target.value as ThemeMode)}
+              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
+            >
+              <option value="dark">
+                {isEs ? 'Oscuro (NES Retro)' : 'Dark (NES Retro)'}
+              </option>
+              <option value="light">
+                {isEs ? 'Claro (Colores Claros)' : 'Light Theme'}
+              </option>
+            </select>
+          </div>
+
           <button
             type="submit"
             disabled={savingSettings}
@@ -225,7 +249,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
             ) : (
               <Save className="h-4 w-4" />
             )}
-            {isEs ? 'Guardar Moneda' : 'Save Currency'}
+            {isEs ? 'Guardar Ajustes' : 'Save Settings'}
           </button>
         </form>
 

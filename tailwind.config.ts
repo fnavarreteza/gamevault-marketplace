@@ -10,12 +10,12 @@ const config: Config = {
     extend: {
       colors: {
         vault: {
-          bg: '#23272e',
-          surface: '#2b303a',
-          card: '#323844',
-          border: '#454c59',
-          shell: '#d9dde2',
-          muted: '#8f95a1',
+          bg: 'var(--vault-bg)',
+          surface: 'var(--vault-surface)',
+          card: 'var(--vault-card)',
+          border: 'var(--vault-border)',
+          shell: 'var(--vault-shell)',
+          muted: 'var(--vault-muted)',
           accent: '#dc2626',
           'accent-hover': '#b91c1c',
           emerald: '#10b981',

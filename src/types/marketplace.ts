@@ -1,6 +1,7 @@
 export type Locale = 'en' | 'es';
 
 export type CurrencyCode = 'USD' | 'CLP';
+export type ThemeMode = 'dark' | 'light';
 
 export interface Category {
   id: string; // e.g. "NINTENDO_SWITCH" or custom slug like "SEGA_GENESIS"
@@ -12,6 +13,7 @@ export interface Category {
 export interface StoreSettings {
   defaultCurrency: CurrencyCode;
   usdToClpRate: number; // e.g. 950 CLP per 1 USD
+  defaultTheme?: ThemeMode;
 }
 
 export type UserRole = 'admin' | 'buyer';
@@ -151,8 +153,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
 ];
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
-  defaultCurrency: 'USD',
+  defaultCurrency: 'CLP',
   usdToClpRate: 950,
+  defaultTheme: 'dark',
 };
 
 export const CONDITIONS: ItemCondition[] = [

@@ -7,10 +7,6 @@ function detectPreferredLocale(request: NextRequest): string {
     return cookieLocale;
   }
 
-  const acceptLanguage = request.headers.get('accept-language') || '';
-  if (acceptLanguage.toLowerCase().includes('es')) {
-    return 'es';
-  }
   return DEFAULT_LOCALE;
 }
 

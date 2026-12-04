@@ -29,8 +29,15 @@ import { Listing, Locale, Order } from '@/types/marketplace';
 import { ListingFormModal } from './ListingFormModal';
 import { CountdownTimer } from './CountdownTimer';
 import { AdminCategoriesSettingsPanel } from './AdminCategoriesSettingsPanel';
+import { AdminUsersPanel } from './AdminUsersPanel';
 
-type AdminTab = 'active' | 'live_auctions' | 'ended_auctions' | 'orders' | 'settings';
+type AdminTab =
+  | 'active'
+  | 'live_auctions'
+  | 'ended_auctions'
+  | 'orders'
+  | 'settings'
+  | 'admins';
 
 export function AdminDashboardClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
@@ -228,6 +235,10 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
               'settings',
               locale === 'es' ? 'Categorías y Moneda' : 'Categories & Currency',
             ],
+            [
+              'admins',
+              locale === 'es' ? 'Administradores' : 'Admins',
+            ],
           ] as [AdminTab, string][]
         ).map(([tab, label]) => (
           <button
@@ -248,6 +259,8 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
       {/* Tab Content */}
       {activeTab === 'settings' ? (
         <AdminCategoriesSettingsPanel locale={locale} />
+      ) : activeTab === 'admins' ? (
+        <AdminUsersPanel locale={locale} />
       ) : activeTab !== 'orders' ? (
         displayedListings.length === 0 ? (
           <div className="rounded-2xl border border-vault-border bg-vault-surface p-12 text-center text-sm text-slate-400">

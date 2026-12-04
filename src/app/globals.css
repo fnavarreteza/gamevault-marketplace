@@ -2,15 +2,101 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --page-bg: #d5d8dc;
+  --page-text: #1f2329;
+  --vault-bg: #23272e;
+  --vault-surface: #2b303a;
+  --vault-card: #323844;
+  --vault-border: #454c59;
+  --vault-shell: #d9dde2;
+  --vault-muted: #8f95a1;
+}
+
+/* Optional Light Theme */
+html.theme-light {
+  --page-bg: #f1f5f9;
+  --page-text: #0f172a;
+  --vault-bg: #ffffff;
+  --vault-surface: #f8fafc;
+  --vault-card: #ffffff;
+  --vault-border: #cbd5e1;
+  --vault-shell: #1e293b;
+  --vault-muted: #64748b;
+}
+
 @layer base {
   body {
-    background-color: #d5d8dc;
-    color: #1f2329;
-    @apply antialiased selection:bg-red-600/30 selection:text-red-950;
+    background-color: var(--page-bg);
+    color: var(--page-text);
+    @apply antialiased selection:bg-red-600/30 selection:text-red-950 transition-colors duration-200;
   }
 }
 
-/* Retro NES controller scrollbar */
+/* Light theme readable typography overrides inside cards, header, modals, inputs */
+html.theme-light header,
+html.theme-light .bg-vault-card,
+html.theme-light .bg-vault-surface,
+html.theme-light .bg-vault-bg {
+  color: #0f172a;
+}
+
+html.theme-light .bg-vault-card .text-white,
+html.theme-light .bg-vault-surface .text-white,
+html.theme-light header .text-white,
+html.theme-light input.text-white,
+html.theme-light select.text-white,
+html.theme-light textarea.text-white {
+  color: #0f172a;
+}
+
+/* Preserve white text on solid colored CTA buttons & badges in Light Theme */
+html.theme-light .bg-red-600,
+html.theme-light .bg-red-600 *,
+html.theme-light .bg-emerald-600,
+html.theme-light .bg-emerald-600 *,
+html.theme-light .bg-slate-950\/80,
+html.theme-light .bg-slate-950\/85 {
+  color: #ffffff !important;
+}
+
+html.theme-light .text-slate-200,
+html.theme-light .text-slate-300 {
+  color: #334155;
+}
+
+html.theme-light .text-slate-400 {
+  color: #64748b;
+}
+
+html.theme-light .text-amber-300 {
+  color: #b45309;
+}
+
+html.theme-light .text-emerald-300,
+html.theme-light .text-emerald-400 {
+  color: #047857;
+}
+
+html.theme-light .text-red-300 {
+  color: #b91c1c;
+}
+
+/* Hero banner light-mode override */
+html.theme-light section[class*="from-[#23272e]"] {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 60%, #fee2e2 100%) !important;
+  border-color: #cbd5e1;
+}
+
+html.theme-light section[class*="from-[#23272e]"] h1 {
+  color: #0f172a;
+}
+
+html.theme-light section[class*="from-[#23272e]"] p {
+  color: #334155;
+}
+
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -20,8 +106,12 @@
   background: #c5c9cf;
 }
 
+html.theme-light ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+
 ::-webkit-scrollbar-thumb {
-  background: #454c59;
+  background: #64748b;
   border-radius: 4px;
 }
 

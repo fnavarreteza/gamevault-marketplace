@@ -97,11 +97,12 @@ export function subscribeToStoreSettings(
       }
       const data = snap.data() as Partial<StoreSettings>;
       callback({
-        defaultCurrency: data.defaultCurrency === 'CLP' ? 'CLP' : 'USD',
+        defaultCurrency: data.defaultCurrency === 'USD' ? 'USD' : 'CLP',
         usdToClpRate:
           typeof data.usdToClpRate === 'number' && data.usdToClpRate > 0
             ? data.usdToClpRate
             : DEFAULT_STORE_SETTINGS.usdToClpRate,
+        defaultTheme: data.defaultTheme === 'light' ? 'light' : 'dark',
       });
     },
     () => callback(DEFAULT_STORE_SETTINGS)
@@ -115,5 +116,6 @@ export async function updateStoreSettings(settings: StoreSettings): Promise<void
   await setDoc(doc(db, 'settings', 'store'), {
     defaultCurrency: settings.defaultCurrency,
     usdToClpRate: Math.max(1, Number(settings.usdToClpRate) || 950),
+    defaultTheme: settings.defaultTheme === 'light' ? 'light' : 'dark',
   });
 }

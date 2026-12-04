@@ -267,6 +267,9 @@ export function subscribeToLogisticsSettings(
           Array.isArray(data.couriers) && data.couriers.length > 0
             ? data.couriers
             : DEFAULT_LOGISTICS_SETTINGS.couriers,
+        notificationEmails: Array.isArray(data.notificationEmails)
+          ? data.notificationEmails
+          : [],
       });
     },
     () => callback(DEFAULT_LOGISTICS_SETTINGS)
@@ -286,6 +289,9 @@ export async function updateLogisticsSettings(
       freeShippingThresholdClp: Math.max(0, Math.round(Number(settings.freeShippingThresholdClp) || 0)),
       pickupAddress: (settings.pickupAddress || '').trim(),
       couriers: settings.couriers.map((c) => c.trim()).filter(Boolean),
+      notificationEmails: (settings.notificationEmails ?? [])
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
       methods: settings.methods.map((m) => ({
         id: m.id,
         name: m.name.trim(),

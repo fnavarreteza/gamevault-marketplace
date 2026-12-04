@@ -58,6 +58,12 @@ fi
 if [[ -n "${PRICECHARTING_API_KEY:-}" ]]; then
   ENV_PAIRS+=("PRICECHARTING_API_KEY=${PRICECHARTING_API_KEY}")
 fi
+if [[ -n "${RESEND_API_KEY:-}" ]]; then
+  ENV_PAIRS+=("RESEND_API_KEY=${RESEND_API_KEY}")
+fi
+if [[ -n "${NOTIFICATION_FROM_EMAIL:-}" ]]; then
+  ENV_PAIRS+=("NOTIFICATION_FROM_EMAIL=${NOTIFICATION_FROM_EMAIL}")
+fi
 if [[ ${#ENV_PAIRS[@]} -gt 0 ]]; then
   JOINED_ENV="$(IFS=,; echo "${ENV_PAIRS[*]}")"
   RUNTIME_ENV_ARGS=(--set-env-vars "${JOINED_ENV}")

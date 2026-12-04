@@ -51,6 +51,7 @@ export interface LogisticsSettings {
   pickupAddress: string;
   couriers: string[];
   methods: ShippingMethod[];
+  notificationEmails?: string[];
 }
 
 export type UserRole = 'admin' | 'buyer';
@@ -168,6 +169,9 @@ export interface Order {
   paymentProvider?: 'MERCADOPAGO';
   mpPreferenceId?: string | null;
   mpPaymentId?: string | null;
+  stockReserved?: boolean;
+  expiresAt?: number | null; // epoch ms (15 minutes after creation for PENDING_PAYMENT)
+  cancelReason?: string | null;
   shippingAddress: ShippingAddress;
   trackingNumber?: string | null;
   trackingUrl?: string | null;
@@ -238,6 +242,7 @@ export const DEFAULT_LOGISTICS_SETTINGS: LogisticsSettings = {
   freeShippingThresholdClp: 150000,
   pickupAddress: 'Providencia, Santiago, Chile (coordinar horario tras el pago)',
   couriers: ['Chilexpress', 'Starken', 'Blue Express', 'CorreosChile', 'Retiro en Tienda'],
+  notificationEmails: [],
   methods: [
     {
       id: 'rm-delivery',

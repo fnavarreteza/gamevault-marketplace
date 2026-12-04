@@ -221,6 +221,60 @@ export async function markOrderShipped(
   });
 }
 
+export const ORDER_PAYMENT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes
+
+/**
+ * Atomically cancels an expired PENDING_PAYMENT order (>15 min) and restores
+ * the product's availability (stock for BUY_NOW or auction status for AUCTION_WIN).
+ */
+export async function cancelExpiredPendingOrderAtomic(orderId: string): Promise<boolean> {
+  if (!isFirebaseConfigured || !db) return false;
+  const firestore = db;
+  const orderRef = doc(firestore, 'orders', orderId);
+
+  return runTransaction(firestore, async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists()) return false;
+
+    const order = orderSnap.data() as Omit<Order, 'id'>;
+    if (order.status !== 'PENDING_PAYMENT') return false;
+
+    const expiresAt = order.expiresAt ?? order.createdAt + ORDER_PAYMENT_TIMEOUT_MS;
+    const now = Date.now();
+    if (now < expiresAt) return false;
+
+    const listingRef = doc(firestore, 'listings', order.listingId);
+    const listingSnap = await tx.get(listingRef);
+
+    tx.update(orderRef, {
+      status: 'CANCELLED',
+      cancelReason: 'Pago no completado en 15 minutos',
+      dispatchNotes: 'Cancelada automáticamente: pago no completado en 15 minutos.',
+      updatedAt: now,
+    });
+
+    if (listingSnap.exists() && order.stockReserved) {
+      const listing = listingSnap.data() as Omit<Listing, 'id'>;
+      if (order.orderType === 'BUY_NOW') {
+        const restoredStock = (listing.stock ?? 0) + (order.quantity || 1);
+        tx.update(listingRef, {
+          stock: restoredStock,
+          status: 'ACTIVE',
+          updatedAt: now,
+        });
+      } else if (order.orderType === 'AUCTION_WIN') {
+        tx.update(listingRef, {
+          status: 'ENDED',
+          auctionOrderCreated: false,
+          updatedAt: now,
+        });
+      }
+    }
+
+    return true;
+  });
+}
+
 export async function updateOrderLogistics(
   orderId: string,
   updates: {

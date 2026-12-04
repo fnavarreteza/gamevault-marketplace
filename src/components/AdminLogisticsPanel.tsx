@@ -2,26 +2,36 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Bell,
   CheckCircle2,
+  Clock,
   ExternalLink,
   Gavel,
   Loader2,
+  Mail,
   Package,
   Plus,
   Printer,
   Save,
   Search,
+  Send,
   Settings2,
   Trash2,
   Truck,
   X,
 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
 import { formatDateTime } from '@/lib/format';
-import { updateOrderLogistics } from '@/lib/services/orders';
+import {
+  cancelExpiredPendingOrderAtomic,
+  ORDER_PAYMENT_TIMEOUT_MS,
+  updateOrderLogistics,
+} from '@/lib/services/orders';
 import { updateLogisticsSettings } from '@/lib/services/store-config';
+import { CountdownTimer } from './CountdownTimer';
 import {
   Locale,
   LogisticsSettings,
@@ -54,9 +64,19 @@ function escapeHtml(s: string): string {
 
 export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps) {
   const dict = getDictionary(locale);
+  const { user } = useAuth();
   const { logisticsSettings, formatPrice } = useStoreConfig();
 
-  const [subTab, setSubTab] = useState<'orders' | 'shipping_config'>('orders');
+  const [subTab, setSubTab] = useState<'orders' | 'shipping_config' | 'notifications'>('orders');
+  const [sweeping, setSweeping] = useState(false);
+  const [sweepMsg, setSweepMsg] = useState<string | null>(null);
+
+  // Multi-email notifications state
+  const [newEmail, setNewEmail] = useState('');
+  const [savingEmails, setSavingEmails] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+  const [notifError, setNotifError] = useState<string | null>(null);
 
   // Orders filter & search
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
@@ -84,6 +104,129 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
     setConfig(logisticsSettings);
     setCouriersText(logisticsSettings.couriers.join(', '));
   }, [logisticsSettings]);
+
+  // Automatically cancel any PENDING_PAYMENT orders older than 15 minutes and restore stock
+  const sweepExpiredOrders = async (showFeedback = false) => {
+    const now = Date.now();
+    const expired = orders.filter((o) => {
+      if (o.status !== 'PENDING_PAYMENT') return false;
+      const exp = o.expiresAt ?? o.createdAt + ORDER_PAYMENT_TIMEOUT_MS;
+      return now >= exp;
+    });
+
+    if (expired.length === 0) {
+      if (showFeedback) {
+        setSweepMsg('No hay órdenes pendientes vencidas (+15 min).');
+      }
+      return;
+    }
+
+    setSweeping(true);
+    let cancelledCount = 0;
+    try {
+      for (const order of expired) {
+        const ok = await cancelExpiredPendingOrderAtomic(order.id);
+        if (ok) cancelledCount++;
+      }
+      if (cancelledCount > 0 || showFeedback) {
+        setSweepMsg(
+          `Se cancelaron ${cancelledCount} orden(es) vencidas (+15 min) y se restauró el stock.`
+        );
+      }
+    } finally {
+      setSweeping(false);
+    }
+  };
+
+  useEffect(() => {
+    sweepExpiredOrders(false);
+    const interval = setInterval(() => {
+      sweepExpiredOrders(false);
+    }, 30_000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders]);
+
+  const notificationEmails = config.notificationEmails ?? [];
+
+  const handleAddNotificationEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newEmail.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) return;
+    if (notificationEmails.includes(clean)) {
+      setNotifError('Ese correo ya está en la lista.');
+      return;
+    }
+
+    setSavingEmails(true);
+    setNotifError(null);
+    setNotifFeedback(null);
+    try {
+      const updatedList = [...notificationEmails, clean];
+      await updateLogisticsSettings({ ...config, notificationEmails: updatedList });
+      setNewEmail('');
+      setNotifFeedback(`Correo "${clean}" agregado a las notificaciones.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setNotifError(
+        msg === 'FIREBASE_NOT_CONFIGURED'
+          ? 'Configura Firebase en .env.local para guardar correos.'
+          : `Error al guardar correo: ${msg}`
+      );
+    } finally {
+      setSavingEmails(false);
+    }
+  };
+
+  const handleRemoveNotificationEmail = async (emailToRemove: string) => {
+    setSavingEmails(true);
+    setNotifError(null);
+    setNotifFeedback(null);
+    try {
+      const updatedList = notificationEmails.filter((e) => e !== emailToRemove);
+      await updateLogisticsSettings({ ...config, notificationEmails: updatedList });
+      setNotifFeedback(`Correo "${emailToRemove}" eliminado.`);
+    } catch {
+      setNotifError('No se pudo eliminar el correo.');
+    } finally {
+      setSavingEmails(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    if (notificationEmails.length === 0) return;
+    setSendingTest(true);
+    setNotifError(null);
+    setNotifFeedback(null);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (user) {
+        headers.Authorization = `Bearer ${await user.getIdToken()}`;
+      }
+      const res = await fetch('/api/admin/test-notification', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ emails: notificationEmails }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        recipientsCount?: number;
+      };
+      if (!res.ok) {
+        setNotifError(data.message || data.error || 'No se pudo enviar la prueba.');
+      } else {
+        setNotifFeedback(
+          `✓ Correo de prueba enviado a ${data.recipientsCount} destinatario(s).`
+        );
+      }
+    } catch {
+      setNotifError('Error al enviar correo de prueba.');
+    } finally {
+      setSendingTest(false);
+    }
+  };
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {
@@ -268,6 +411,18 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
           <Settings2 className="h-4 w-4" />
           Métodos, Tarifas y Couriers
         </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('notifications')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            subTab === 'notifications'
+              ? 'bg-red-600 text-white'
+              : 'border border-vault-border bg-vault-card text-slate-300 hover:text-white'
+          }`}
+        >
+          <Bell className="h-4 w-4" />
+          Notificaciones ({notificationEmails.length})
+        </button>
       </div>
 
       {subTab === 'orders' ? (
@@ -326,7 +481,26 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              disabled={sweeping}
+              onClick={() => sweepExpiredOrders(true)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+            >
+              {sweeping ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Clock className="h-3.5 w-3.5" />
+              )}
+              Liberar Vencidas (+15m)
+            </button>
           </div>
+
+          {sweepMsg && (
+            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-300">
+              {sweepMsg}
+            </p>
+          )}
 
           {/* Orders List */}
           {filteredOrders.length === 0 ? (
@@ -414,6 +588,24 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                         )}
                       </div>
                     )}
+                    {order.status === 'PENDING_PAYMENT' && (
+                      <div className="pt-0.5">
+                        <CountdownTimer
+                          targetTimeMs={
+                            order.expiresAt ??
+                            order.createdAt + ORDER_PAYMENT_TIMEOUT_MS
+                          }
+                          endedLabel="Vencida (+15 min) — liberando stock..."
+                          prefixLabel="Reserva expira en"
+                          onExpire={() => sweepExpiredOrders(false)}
+                        />
+                      </div>
+                    )}
+                    {order.cancelReason && (
+                      <p className="text-xs font-medium text-rose-300">
+                        Motivo: {order.cancelReason}
+                      </p>
+                    )}
                     {order.dispatchNotes && (
                       <p className="text-xs italic text-slate-400">
                         Nota: {order.dispatchNotes}
@@ -446,6 +638,111 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
               ))}
             </div>
           )}
+        </div>
+      ) : subTab === 'notifications' ? (
+        /* Multi-Email Purchase Completion Notifications */
+        <div className="rounded-2xl border border-vault-border bg-vault-card p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-600/20 text-red-400">
+                <Mail className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Notificaciones por Correo de Compras Completadas
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Agrega uno o múltiples correos electrónicos para recibir aviso automático cada vez que se apruebe una compra en MercadoPago.
+                </p>
+              </div>
+            </div>
+
+            {notificationEmails.length > 0 && (
+              <button
+                type="button"
+                disabled={sendingTest}
+                onClick={handleSendTestEmail}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {sendingTest ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                Enviar Correo de Prueba
+              </button>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleAddNotificationEmail}
+            className="flex flex-col gap-3 sm:flex-row"
+          >
+            <input
+              required
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="ventas@masogames.cl"
+              className="flex-1 rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={savingEmails}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60"
+            >
+              {savingEmails ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+              Agregar Correo
+            </button>
+          </form>
+
+          {notifFeedback && (
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+              <CheckCircle2 className="h-4 w-4" />
+              {notifFeedback}
+            </p>
+          )}
+          {notifError && (
+            <p className="rounded-lg bg-amber-500/15 border border-amber-500/30 px-3 py-2 text-xs text-amber-200">
+              {notifError}
+            </p>
+          )}
+
+          <div className="space-y-2 border-t border-vault-border pt-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Correos Destinatarios ({notificationEmails.length})
+            </p>
+            {notificationEmails.length === 0 ? (
+              <p className="text-sm text-slate-400 py-2">
+                Aún no hay correos configurados. Agrega uno arriba para recibir alertas de ventas.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {notificationEmails.map((email) => (
+                  <span
+                    key={email}
+                    className="inline-flex items-center gap-2 rounded-full border border-vault-border bg-vault-surface px-3.5 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Mail className="h-3.5 w-3.5 text-red-400" />
+                    {email}
+                    <button
+                      type="button"
+                      disabled={savingEmails}
+                      onClick={() => handleRemoveNotificationEmail(email)}
+                      className="rounded-full p-0.5 text-slate-400 hover:bg-red-500/20 hover:text-red-400"
+                      aria-label={`Eliminar ${email}`}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         /* Shipping Methods, Rates & Couriers Config */

@@ -229,6 +229,8 @@ export async function POST(request: Request) {
       });
     }
 
+    const nowMs = Date.now();
+    const expiresAtMs = nowMs + 15 * 60 * 1000; // 15-minute payment window
     const mpPayload: Record<string, unknown> = {
       items: mpItems,
       payer: {
@@ -242,6 +244,9 @@ export async function POST(request: Request) {
           : {}),
       },
       binary_mode: mpBinaryMode,
+      expires: true,
+      expiration_date_from: new Date(nowMs).toISOString(),
+      expiration_date_to: new Date(expiresAtMs).toISOString(),
       external_reference: orderId,
       metadata: {
         order_id: orderId,
@@ -288,8 +293,62 @@ export async function POST(request: Request) {
       sandbox_init_point?: string;
     };
 
-    // 3. Create PENDING_PAYMENT order in Firestore using buyer's ID token
-    const now = Date.now();
+    // 3. Reserve product stock immediately for 15 minutes (released if unpaid after 15m)
+    let stockReserved = false;
+    if (orderType === 'BUY_NOW') {
+      const currentStock = Math.round(readNumber(f.stock));
+      const nextStock = Math.max(0, currentStock - quantity);
+      const reserveRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          projectId
+        )}/databases/(default)/documents/listings/${encodeURIComponent(
+          listingId
+        )}?updateMask.fieldPaths=stock&updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${userCheck.idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fields: {
+              stock: { integerValue: String(nextStock) },
+              status: { stringValue: nextStock === 0 ? 'SOLD' : 'ACTIVE' },
+              updatedAt: { integerValue: String(nowMs) },
+            },
+          }),
+          cache: 'no-store',
+        }
+      );
+      stockReserved = reserveRes.ok;
+    } else {
+      const reserveRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+          projectId
+        )}/databases/(default)/documents/listings/${encodeURIComponent(
+          listingId
+        )}?updateMask.fieldPaths=status&updateMask.fieldPaths=auctionOrderCreated&updateMask.fieldPaths=updatedAt`,
+        {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${userCheck.idToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fields: {
+              status: { stringValue: 'SOLD' },
+              auctionOrderCreated: { booleanValue: true },
+              updatedAt: { integerValue: String(nowMs) },
+            },
+          }),
+          cache: 'no-store',
+        }
+      );
+      stockReserved = reserveRes.ok;
+    }
+
+    // 4. Create PENDING_PAYMENT order in Firestore with 15-min expiresAt
+    const now = nowMs;
     const orderDocPayload = {
       fields: {
         listingId: { stringValue: listingId },
@@ -316,6 +375,9 @@ export async function POST(request: Request) {
         paymentProvider: { stringValue: 'MERCADOPAGO' },
         mpPreferenceId: { stringValue: mpData.id },
         mpPaymentId: { nullValue: null },
+        stockReserved: { booleanValue: stockReserved },
+        expiresAt: { integerValue: String(expiresAtMs) },
+        cancelReason: { nullValue: null },
         trackingNumber: { nullValue: null },
         carrier: { nullValue: null },
         shippingAddress: {

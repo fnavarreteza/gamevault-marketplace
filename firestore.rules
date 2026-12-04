@@ -13,8 +13,9 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Validates that a buyer's update to an ACTIVE AUCTION only mutates bid fields
-    // and enforces minimum bid increment + optional 2-minute anti-sniping extension.
+    // Validates that a buyer's update to an ACTIVE AUCTION only mutates bid fields,
+    // enforces server-side auction window (request.time), minimum bid increment,
+    // accurate reserveMet calculation, and 2-minute anti-sniping window.
     function isValidAuctionBidUpdate() {
       let old = resource.data;
       let next = request.resource.data;
@@ -30,24 +31,34 @@ service cloud.firestore {
         'updatedAt'
       ].toSet();
 
+      let serverNow = request.time.toMillis();
       let oldCount = old.bidCount is int ? old.bidCount : 0;
       let minRequired = oldCount > 0
         ? old.currentBid + old.minBidIncrement
         : old.startingBid;
 
-      let validEndTime =
-        next.auctionEndTime == old.auctionEndTime
-        || next.auctionEndTime == old.auctionEndTime + 120000;
+      let withinAntiSnipeWindow = (old.auctionEndTime - serverNow) <= 120000;
+      let validEndTime = withinAntiSnipeWindow
+        ? next.auctionEndTime == old.auctionEndTime + 120000
+        : next.auctionEndTime == old.auctionEndTime;
+
+      let expectedReserveMet = old.reservePrice == null
+        ? true
+        : next.currentBid >= old.reservePrice;
 
       return isSignedIn()
         && old.listingType == 'AUCTION'
         && old.status == 'ACTIVE'
+        && serverNow >= old.auctionStartTime
+        && serverNow < old.auctionEndTime
         && changed.hasOnly(allowedKeys)
         && next.highestBidderId == request.auth.uid
         && old.highestBidderId != request.auth.uid
         && next.bidCount == oldCount + 1
         && next.currentBid is number
         && next.currentBid >= minRequired
+        && next.currentBid <= 1000000
+        && next.reserveMet == expectedReserveMet
         && validEndTime;
     }
 
@@ -68,20 +79,57 @@ service cloud.firestore {
         && (next.stock == 0 ? next.status == 'SOLD' : next.status == 'ACTIVE');
     }
 
-    // Validates the winning bidder completing checkout on an ended auction.
+    // Validates the winning bidder completing checkout on an ended auction whose reserve was met.
     function isValidAuctionCheckoutUpdate() {
       let old = resource.data;
       let next = request.resource.data;
       let changed = next.diff(old).affectedKeys();
       let allowedKeys = ['status', 'auctionOrderCreated', 'updatedAt'].toSet();
+      let serverNow = request.time.toMillis();
+      let hasEnded = old.status == 'ENDED' || serverNow >= old.auctionEndTime;
+      let reserveOk = old.reservePrice == null || old.reserveMet == true;
 
       return isSignedIn()
         && old.listingType == 'AUCTION'
+        && hasEnded
+        && reserveOk
         && old.highestBidderId == request.auth.uid
         && !(old.auctionOrderCreated == true)
         && changed.hasOnly(allowedKeys)
         && next.status == 'SOLD'
         && next.auctionOrderCreated == true;
+    }
+
+    // Validates order creation against the authoritative listing price and atomic state change.
+    function isValidOrderCreate() {
+      let order = request.resource.data;
+      let listingPath = /databases/$(database)/documents/listings/$(order.listingId);
+      let beforeListing = get(listingPath).data;
+      let afterListing = getAfter(listingPath).data;
+
+      let validBuyNow = order.orderType == 'BUY_NOW'
+        && beforeListing.listingType == 'BUY_NOW'
+        && beforeListing.status == 'ACTIVE'
+        && order.quantity is int
+        && order.quantity >= 1
+        && afterListing.stock == beforeListing.stock - order.quantity
+        && order.unitPrice == beforeListing.price
+        && order.totalAmount >= (beforeListing.price * order.quantity) - 0.01
+        && order.totalAmount <= (beforeListing.price * order.quantity) + 0.01;
+
+      let validAuctionWin = order.orderType == 'AUCTION_WIN'
+        && beforeListing.listingType == 'AUCTION'
+        && beforeListing.highestBidderId == request.auth.uid
+        && afterListing.auctionOrderCreated == true
+        && order.quantity == 1
+        && order.unitPrice == beforeListing.currentBid
+        && order.totalAmount == beforeListing.currentBid;
+
+      return isSignedIn()
+        && order.buyerId == request.auth.uid
+        && order.status == 'PAID'
+        && order.trackingNumber == null
+        && (validBuyNow || validAuctionWin);
     }
 
     // Users collection: users can read/create their own profile, but cannot self-escalate to admin.
@@ -90,7 +138,9 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.auth.uid == userId
         && request.resource.data.uid == userId
-        && request.resource.data.role == 'buyer';
+        && request.resource.data.role == 'buyer'
+        && request.resource.data.email is string
+        && request.resource.data.displayName is string;
       allow update: if isAdmin()
         || (isSignedIn()
             && request.auth.uid == userId
@@ -107,14 +157,16 @@ service cloud.firestore {
         || isValidBuyNowStockUpdate()
         || isValidAuctionCheckoutUpdate();
 
-      // Bids subcollection
+      // Bids subcollection: can only be created as part of the winning atomic bid transaction
       match /bids/{bidId} {
         allow read: if true;
         allow create: if isSignedIn()
           && request.resource.data.bidderId == request.auth.uid
           && request.resource.data.listingId == listingId
           && request.resource.data.amount is number
-          && request.resource.data.amount > 0;
+          && request.resource.data.amount > 0
+          && getAfter(/databases/$(database)/documents/listings/$(listingId)).data.currentBid == request.resource.data.amount
+          && getAfter(/databases/$(database)/documents/listings/$(listingId)).data.highestBidderId == request.auth.uid;
         allow update, delete: if isAdmin();
       }
     }
@@ -124,17 +176,11 @@ service cloud.firestore {
       allow read: if true;
     }
 
-    // Orders collection
+    // Orders collection: price & stock/auction state verified atomically against listing
     match /orders/{orderId} {
       allow read: if isSignedIn()
         && (resource.data.buyerId == request.auth.uid || isAdmin());
-      allow create: if isSignedIn()
-        && request.resource.data.buyerId == request.auth.uid
-        && request.resource.data.status == 'PAID'
-        && request.resource.data.quantity is int
-        && request.resource.data.quantity >= 1
-        && request.resource.data.totalAmount is number
-        && request.resource.data.totalAmount > 0;
+      allow create: if isValidOrderCreate();
       allow update, delete: if isAdmin();
     }
   }

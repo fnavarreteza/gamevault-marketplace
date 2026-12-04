@@ -28,6 +28,10 @@ export async function purchaseBuyNowAtomic(params: {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
 
+  if (!Number.isInteger(params.quantity) || params.quantity < 1) {
+    throw new Error('INSUFFICIENT_STOCK');
+  }
+
   const firestore = db;
   const listingRef = doc(firestore, 'listings', params.listingId);
   const orderRef = doc(collection(firestore, 'orders'));

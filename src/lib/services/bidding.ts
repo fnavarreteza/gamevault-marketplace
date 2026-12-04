@@ -39,6 +39,10 @@ export async function placeBidAtomic(params: {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
 
+  if (!Number.isFinite(params.amount) || params.amount <= 0 || params.amount > 1_000_000) {
+    throw new Error('BID_TOO_LOW');
+  }
+
   const firestore = db;
   const listingRef = doc(firestore, 'listings', params.listingId);
   const newBidRef = doc(collection(firestore, 'listings', params.listingId, 'bids'));

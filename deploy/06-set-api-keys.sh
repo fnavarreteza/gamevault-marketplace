@@ -2,21 +2,23 @@
 set -euo pipefail
 
 # ==============================================================================
-# Step 6 (Helper): Set GEMINI_API_KEY (and optional PRICECHARTING_API_KEY)
-# directly on the running Cloud Run service in ~5 seconds (no rebuild needed!).
+# Step 6 (Helper): Set GEMINI_API_KEY, MERCADOPAGO_ACCESS_TOKEN, and optional
+# PRICECHARTING_API_KEY directly on Cloud Run in ~5 seconds (no rebuild needed!).
 #
 # Usage:
-#   ./deploy/06-set-api-keys.sh <GEMINI_API_KEY> [PRICECHARTING_API_KEY]
+#   ./deploy/06-set-api-keys.sh <GEMINI_API_KEY> [MERCADOPAGO_ACCESS_TOKEN] [PRICECHARTING_API_KEY]
 # ==============================================================================
 
 if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 <GEMINI_API_KEY> [PRICECHARTING_API_KEY]"
-  echo "Get a free Gemini API key at: https://aistudio.google.com/apikey"
+  echo "Usage: $0 <GEMINI_API_KEY> [MERCADOPAGO_ACCESS_TOKEN] [PRICECHARTING_API_KEY]"
+  echo "  - Gemini key: https://aistudio.google.com/apikey"
+  echo "  - MercadoPago Chile Access Token: https://www.mercadopago.cl/developers/panel/app"
   exit 1
 fi
 
 GEMINI_KEY="$1"
-PRICECHARTING_KEY="${2:-}"
+MP_TOKEN="${2:-}"
+PRICECHARTING_KEY="${3:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -43,6 +45,9 @@ if [[ -z "${PROJECT_ID}" ]]; then
 fi
 
 ENV_STRING="GEMINI_API_KEY=${GEMINI_KEY}"
+if [[ -n "${MP_TOKEN}" ]]; then
+  ENV_STRING="${ENV_STRING},MERCADOPAGO_ACCESS_TOKEN=${MP_TOKEN}"
+fi
 if [[ -n "${PRICECHARTING_KEY}" ]]; then
   ENV_STRING="${ENV_STRING},PRICECHARTING_API_KEY=${PRICECHARTING_KEY}"
 fi
@@ -54,5 +59,4 @@ gcloud run services update "${SERVICE_NAME}" \
   --update-env-vars="${ENV_STRING}"
 
 echo ""
-echo "✅ Updated Cloud Run service '${SERVICE_NAME}' with API key(s)!"
-echo "   Mobile Photo Scanner & PriceCharting lookup are now active."
+echo "✅ Updated Cloud Run service '${SERVICE_NAME}' with runtime secrets!"

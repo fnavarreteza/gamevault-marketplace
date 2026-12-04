@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  writeBatch,
   Unsubscribe,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '@/lib/firebase';
@@ -142,4 +143,32 @@ export async function endAuctionEarly(listingId: string): Promise<void> {
     auctionEndTime: now,
     updatedAt: now,
   });
+}
+
+/**
+ * Atomically schedules or releases one or multiple auctions at a specific start & end time.
+ */
+export async function scheduleAuctionsBatch(
+  listingIds: string[],
+  auctionStartTime: number,
+  auctionEndTime: number
+): Promise<void> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+  if (listingIds.length === 0) return;
+
+  const batch = writeBatch(db);
+  const now = Date.now();
+
+  for (const id of listingIds) {
+    batch.update(doc(db, LISTINGS_COLLECTION, id), {
+      status: 'ACTIVE',
+      auctionStartTime,
+      auctionEndTime,
+      updatedAt: now,
+    });
+  }
+
+  await batch.commit();
 }

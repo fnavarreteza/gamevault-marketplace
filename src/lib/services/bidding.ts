@@ -39,7 +39,7 @@ export async function placeBidAtomic(params: {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
 
-  if (!Number.isFinite(params.amount) || params.amount <= 0 || params.amount > 1_000_000) {
+  if (!Number.isFinite(params.amount) || params.amount <= 0 || params.amount > 100_000_000) {
     throw new Error('BID_TOO_LOW');
   }
 
@@ -47,7 +47,7 @@ export async function placeBidAtomic(params: {
   const listingRef = doc(firestore, 'listings', params.listingId);
   const newBidRef = doc(collection(firestore, 'listings', params.listingId, 'bids'));
   const anonymizedName = anonymizeUsername(params.bidderDisplayName, params.bidderId);
-  const roundedAmount = Math.round(params.amount * 100) / 100;
+  const roundedAmount = Math.round(params.amount);
 
   return runTransaction(firestore, async (transaction) => {
     const listingSnap = await transaction.get(listingRef);

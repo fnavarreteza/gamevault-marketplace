@@ -2,12 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Minus, Plus, ShoppingBag, X } from 'lucide-react';
+import { CreditCard, Loader2, Minus, Plus, ShieldCheck, ShoppingBag, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useStoreConfig } from '@/context/StoreConfigContext';
 import { getDictionary } from '@/i18n/dictionaries';
 import { getLocalizedText } from '@/i18n/get-localized';
-import { purchaseBuyNowAtomic } from '@/lib/services/orders';
 import { Listing, Locale, ShippingAddress } from '@/types/marketplace';
 
 interface BuyNowPanelProps {
@@ -23,7 +22,6 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmedOrderId, setConfirmedOrderId] = useState<string | null>(null);
 
   const [address, setAddress] = useState<ShippingAddress>({
     fullName: profile?.displayName ?? '',
@@ -31,7 +29,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
     city: '',
     state: '',
     postalCode: '',
-    country: '',
+    country: 'Chile',
   });
 
   const stock = listing.stock ?? 0;
@@ -39,31 +37,43 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
   const isAvailable = listing.status === 'ACTIVE' && stock > 0;
   const totalAmount = unitPrice * quantity;
 
-  const handleCheckoutSubmit = async (e: React.FormEvent) => {
+  const handleMercadoPagoCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setError(null);
     setSubmitting(true);
 
     try {
-      const orderId = await purchaseBuyNowAtomic({
-        listingId: listing.id,
-        buyerId: user.uid,
-        buyerEmail: user.email ?? '',
-        buyerName: address.fullName || profile?.displayName || 'Buyer',
-        quantity,
-        shippingAddress: address,
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/payments/mercadopago/create-preference', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          listingId: listing.id,
+          orderType: 'BUY_NOW',
+          quantity,
+          shippingAddress: address,
+        }),
       });
-      setConfirmedOrderId(orderId);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (msg === 'FIREBASE_NOT_CONFIGURED') {
-        setError(dict.errors.firebaseNotConfigured);
-      } else if (msg === 'INSUFFICIENT_STOCK') {
-        setError(dict.errors.insufficientStock);
-      } else {
-        setError(dict.errors.generic);
+
+      const data = (await res.json()) as {
+        initPoint?: string;
+        error?: string;
+        message?: string;
+      };
+
+      if (!res.ok || !data.initPoint) {
+        setError(data.message || data.error || dict.errors.generic);
+        return;
       }
+
+      // Redirect buyer to mandatory MercadoPago Checkout Pro
+      window.location.href = data.initPoint;
+    } catch {
+      setError(dict.errors.generic);
     } finally {
       setSubmitting(false);
     }
@@ -81,9 +91,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
             isAvailable ? 'text-emerald-400' : 'text-rose-400'
           }`}
         >
-          {isAvailable
-            ? `${stock} ${dict.pdp.available}`
-            : dict.pdp.soldOut}
+          {isAvailable ? `${stock} ${dict.pdp.available}` : dict.pdp.soldOut}
         </span>
       </div>
 
@@ -108,7 +116,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               disabled={quantity <= 1}
               className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-red-500 disabled:opacity-40"
-              aria-label="Decrease quantity"
+              aria-label="Disminuir cantidad"
             >
               <Minus className="h-4 w-4" />
             </button>
@@ -120,7 +128,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
               onClick={() => setQuantity((q) => Math.min(stock, q + 1))}
               disabled={quantity >= stock}
               className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-red-500 disabled:opacity-40"
-              aria-label="Increase quantity"
+              aria-label="Aumentar cantidad"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -141,33 +149,40 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
           type="button"
           onClick={() => {
             setError(null);
-            setConfirmedOrderId(null);
             setAddress((prev) => ({
               ...prev,
               fullName: prev.fullName || profile?.displayName || '',
             }));
             setCheckoutOpen(true);
           }}
-          className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-bold text-slate-950 hover:bg-emerald-400 transition shadow-lg shadow-emerald-950/40"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#009ee3] py-3.5 text-sm font-bold text-white hover:bg-[#0089c7] transition shadow-lg"
         >
-          {dict.pdp.buyNowCta} â€” {formatPrice(totalAmount, locale)}
+          <CreditCard className="h-4 w-4" />
+          Pagar con MercadoPago — {formatPrice(totalAmount, locale)}
         </button>
       ) : (
         <Link
-          href={`/${locale}/auth`}
+          href="/es/auth"
           className="block w-full rounded-xl bg-red-600 py-3.5 text-center text-sm font-bold text-white hover:bg-red-500 transition"
         >
           {dict.pdp.signInToBuy}
         </Link>
       )}
 
-      {/* Checkout Modal */}
+      <div className="flex items-center gap-2 rounded-xl border border-[#009ee3]/30 bg-[#009ee3]/10 px-3 py-2 text-xs text-sky-200">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-[#009ee3]" />
+        <span>
+          Pago seguro obligatorio mediante <strong>MercadoPago Chile</strong> (Débito, Crédito y Transferencia).
+        </span>
+      </div>
+
+      {/* Checkout Modal (Mandatory MercadoPago) */}
       {checkoutOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-vault-border bg-vault-surface p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-vault-border pb-4">
               <h3 className="text-lg font-bold text-white">
-                {dict.pdp.checkoutTitle}
+                Checkout — MercadoPago
               </h3>
               <button
                 type="button"
@@ -178,144 +193,125 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
               </button>
             </div>
 
-            {confirmedOrderId ? (
-              <div className="py-6 text-center space-y-4">
-                <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400" />
-                <p className="text-base font-semibold text-white">
-                  {dict.pdp.orderConfirmed}
+            <form onSubmit={handleMercadoPagoCheckout} className="mt-4 space-y-4">
+              <div className="rounded-xl border border-vault-border bg-vault-bg p-3 text-sm">
+                <p className="font-semibold text-white line-clamp-1">
+                  {getLocalizedText(listing.title, locale)}
                 </p>
-                <p className="font-mono text-xs text-slate-400">
-                  #{confirmedOrderId}
-                </p>
-                <div className="flex justify-center gap-3 pt-2">
-                  <Link
-                    href={`/${locale}/account`}
-                    className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
-                  >
-                    {dict.pdp.viewInAccount}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutOpen(false)}
-                    className="rounded-xl border border-vault-border px-4 py-2.5 text-sm text-slate-300 hover:bg-vault-card"
-                  >
-                    {dict.pdp.cancel}
-                  </button>
+                <div className="mt-1 flex justify-between text-slate-400">
+                  <span>
+                    {dict.pdp.quantity}: {quantity} ×{' '}
+                    {formatPrice(unitPrice, locale)}
+                  </span>
+                  <span className="font-bold text-emerald-400">
+                    {dict.pdp.total}: {formatPrice(totalAmount, locale)}
+                  </span>
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleCheckoutSubmit} className="mt-4 space-y-4">
-                <div className="rounded-xl border border-vault-border bg-vault-bg p-3 text-sm">
-                  <p className="font-semibold text-white line-clamp-1">
-                    {getLocalizedText(listing.title, locale)}
-                  </p>
-                  <div className="mt-1 flex justify-between text-slate-400">
-                    <span>
-                      {dict.pdp.quantity}: {quantity} Ã—{' '}
-                      {formatPrice(unitPrice, locale)}
-                    </span>
-                    <span className="font-bold text-emerald-400">
-                      {dict.pdp.total}: {formatPrice(totalAmount, locale)}
-                    </span>
-                  </div>
-                </div>
 
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    {dict.pdp.shippingDetails}
-                  </p>
+              <div className="space-y-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {dict.pdp.shippingDetails}
+                </p>
+                <input
+                  required
+                  type="text"
+                  placeholder={dict.pdp.fullName}
+                  value={address.fullName}
+                  onChange={(e) =>
+                    setAddress({ ...address, fullName: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                />
+                <input
+                  required
+                  type="text"
+                  placeholder={dict.pdp.street}
+                  value={address.street}
+                  onChange={(e) =>
+                    setAddress({ ...address, street: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                />
+                <div className="grid grid-cols-2 gap-3">
                   <input
                     required
                     type="text"
-                    placeholder={dict.pdp.fullName}
-                    value={address.fullName}
+                    placeholder="Comuna / Ciudad"
+                    value={address.city}
                     onChange={(e) =>
-                      setAddress({ ...address, fullName: e.target.value })
+                      setAddress({ ...address, city: e.target.value })
                     }
                     className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                   />
                   <input
                     required
                     type="text"
-                    placeholder={dict.pdp.street}
-                    value={address.street}
+                    placeholder="Región"
+                    value={address.state}
                     onChange={(e) =>
-                      setAddress({ ...address, street: e.target.value })
+                      setAddress({ ...address, state: e.target.value })
                     }
                     className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                   />
-                  <div className="grid grid-cols-2 gap-3">
-                    <input
-                      required
-                      type="text"
-                      placeholder={dict.pdp.city}
-                      value={address.city}
-                      onChange={(e) =>
-                        setAddress({ ...address, city: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-                    />
-                    <input
-                      required
-                      type="text"
-                      placeholder={dict.pdp.state}
-                      value={address.state}
-                      onChange={(e) =>
-                        setAddress({ ...address, state: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <input
-                      required
-                      type="text"
-                      placeholder={dict.pdp.postalCode}
-                      value={address.postalCode}
-                      onChange={(e) =>
-                        setAddress({ ...address, postalCode: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-                    />
-                    <input
-                      required
-                      type="text"
-                      placeholder={dict.pdp.country}
-                      value={address.country}
-                      onChange={(e) =>
-                        setAddress({ ...address, country: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
-                    />
-                  </div>
                 </div>
-
-                {error && (
-                  <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-300">
-                    {error}
-                  </p>
-                )}
-
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutOpen(false)}
-                    className="flex-1 rounded-xl border border-vault-border py-2.5 text-sm font-semibold text-slate-300 hover:bg-vault-card"
-                  >
-                    {dict.pdp.cancel}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
-                  >
-                    {submitting
-                      ? dict.pdp.processingOrder
-                      : dict.pdp.confirmPurchase}
-                  </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    required
+                    type="text"
+                    placeholder={dict.pdp.postalCode}
+                    value={address.postalCode}
+                    onChange={(e) =>
+                      setAddress({ ...address, postalCode: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                  />
+                  <input
+                    required
+                    type="text"
+                    placeholder={dict.pdp.country}
+                    value={address.country}
+                    onChange={(e) =>
+                      setAddress({ ...address, country: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
+                  />
                 </div>
-              </form>
-            )}
+              </div>
+
+              {error && (
+                <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-medium text-rose-300">
+                  {error}
+                </p>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutOpen(false)}
+                  className="flex-1 rounded-xl border border-vault-border py-2.5 text-sm font-semibold text-slate-300 hover:bg-vault-card"
+                >
+                  {dict.pdp.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#009ee3] py-2.5 text-sm font-bold text-white hover:bg-[#0089c7] disabled:opacity-60"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Redirigiendo...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="h-4 w-4" />
+                      Ir a MercadoPago
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

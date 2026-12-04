@@ -26,10 +26,16 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
       : listing.startingBid ?? 0
     : listing.price ?? 0;
 
+  const now = Date.now();
+  const isScheduled =
+    isAuction &&
+    listing.status === 'ACTIVE' &&
+    (listing.auctionStartTime ?? 0) > now;
+
   const isEnded =
     listing.status === 'ENDED' ||
     listing.status === 'SOLD' ||
-    (isAuction && (listing.auctionEndTime ?? 0) <= Date.now());
+    (isAuction && (listing.auctionEndTime ?? 0) <= now);
 
   return (
     <Link
@@ -118,13 +124,21 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
             )}
           </div>
 
-          {isAuction && listing.auctionEndTime && (
+          {isAuction && (listing.auctionEndTime || listing.auctionStartTime) && (
             <div className="flex items-center justify-between pt-1">
-              <CountdownTimer
-                targetTimeMs={listing.auctionEndTime}
-                endedLabel={dict.card.ended}
-                prefixLabel={!isEnded ? dict.card.endsIn : undefined}
-              />
+              {isScheduled && listing.auctionStartTime ? (
+                <CountdownTimer
+                  targetTimeMs={listing.auctionStartTime}
+                  endedLabel="En Vivo"
+                  prefixLabel={dict.card.startsIn}
+                />
+              ) : listing.auctionEndTime ? (
+                <CountdownTimer
+                  targetTimeMs={listing.auctionEndTime}
+                  endedLabel={dict.card.ended}
+                  prefixLabel={!isEnded ? dict.card.endsIn : undefined}
+                />
+              ) : null}
               {listing.reservePrice != null && (
                 <span
                   className={`text-[11px] font-medium ${

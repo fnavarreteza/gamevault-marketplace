@@ -57,7 +57,7 @@ service cloud.firestore {
         && next.bidCount == oldCount + 1
         && next.currentBid is number
         && next.currentBid >= minRequired
-        && next.currentBid <= 1000000
+        && next.currentBid <= 100000000
         && next.reserveMet == expectedReserveMet
         && validEndTime;
     }
@@ -100,34 +100,34 @@ service cloud.firestore {
         && next.auctionOrderCreated == true;
     }
 
-    // Validates order creation against the authoritative listing price and atomic state change.
+    // Validates MercadoPago PENDING_PAYMENT order creation against the authoritative listing price.
     function isValidOrderCreate() {
       let order = request.resource.data;
       let listingPath = /databases/$(database)/documents/listings/$(order.listingId);
       let beforeListing = get(listingPath).data;
-      let afterListing = getAfter(listingPath).data;
 
       let validBuyNow = order.orderType == 'BUY_NOW'
         && beforeListing.listingType == 'BUY_NOW'
         && beforeListing.status == 'ACTIVE'
         && order.quantity is int
         && order.quantity >= 1
-        && afterListing.stock == beforeListing.stock - order.quantity
+        && order.quantity <= beforeListing.stock
         && order.unitPrice == beforeListing.price
-        && order.totalAmount >= (beforeListing.price * order.quantity) - 0.01
-        && order.totalAmount <= (beforeListing.price * order.quantity) + 0.01;
+        && order.totalAmount >= (beforeListing.price * order.quantity) - 1
+        && order.totalAmount <= (beforeListing.price * order.quantity) + 1;
 
       let validAuctionWin = order.orderType == 'AUCTION_WIN'
         && beforeListing.listingType == 'AUCTION'
         && beforeListing.highestBidderId == request.auth.uid
-        && afterListing.auctionOrderCreated == true
+        && !(beforeListing.auctionOrderCreated == true)
         && order.quantity == 1
         && order.unitPrice == beforeListing.currentBid
         && order.totalAmount == beforeListing.currentBid;
 
       return isSignedIn()
         && order.buyerId == request.auth.uid
-        && order.status == 'PAID'
+        && order.status == 'PENDING_PAYMENT'
+        && order.paymentProvider == 'MERCADOPAGO'
         && order.trackingNumber == null
         && (validBuyNow || validAuctionWin);
     }

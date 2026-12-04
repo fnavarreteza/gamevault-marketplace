@@ -2,9 +2,11 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
   CheckCircle2,
+  CreditCard,
   Gavel,
   Package,
   Trophy,
@@ -18,10 +20,7 @@ import { getLocalizedText } from '@/i18n/get-localized';
 import { formatDateTime } from '@/lib/format';
 import { subscribeToUserBids } from '@/lib/services/bidding';
 import { subscribeToListings } from '@/lib/services/listings';
-import {
-  completeAuctionCheckoutAtomic,
-  subscribeToBuyerOrders,
-} from '@/lib/services/orders';
+import { subscribeToBuyerOrders } from '@/lib/services/orders';
 import { Bid, Listing, Locale, Order, ShippingAddress } from '@/types/marketplace';
 import { CountdownTimer } from './CountdownTimer';
 
@@ -31,7 +30,11 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const { user, profile, loading } = useAuth();
   const { formatPrice } = useStoreConfig();
-  const [activeTab, setActiveTab] = useState<AccountTab>('bids');
+  const searchParams = useSearchParams();
+  const paymentStatusParam = searchParams.get('payment');
+  const [activeTab, setActiveTab] = useState<AccountTab>(
+    paymentStatusParam ? 'orders' : 'bids'
+  );
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [userBids, setUserBids] = useState<Bid[]>([]);
@@ -114,15 +117,36 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
     setCheckoutError(null);
     setSubmittingCheckout(true);
     try {
-      await completeAuctionCheckoutAtomic({
-        listingId: checkoutListing.id,
-        buyerId: user.uid,
-        buyerEmail: user.email ?? '',
-        buyerName: address.fullName || profile?.displayName || 'Buyer',
-        shippingAddress: address,
+      const idToken = await user.getIdToken();
+      const res = await fetch('/api/payments/mercadopago/create-preference', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          listingId: checkoutListing.id,
+          orderType: 'AUCTION_WIN',
+          quantity: 1,
+          shippingAddress: {
+            ...address,
+            country: address.country || 'Chile',
+          },
+        }),
       });
-      setCheckoutListing(null);
-      setActiveTab('orders');
+
+      const data = (await res.json()) as {
+        initPoint?: string;
+        error?: string;
+        message?: string;
+      };
+
+      if (!res.ok || !data.initPoint) {
+        setCheckoutError(data.message || data.error || dict.errors.generic);
+        return;
+      }
+
+      window.location.href = data.initPoint;
     } catch {
       setCheckoutError(dict.errors.generic);
     } finally {
@@ -164,6 +188,28 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
         </h1>
         <p className="mt-1 text-sm text-[#4b505a]">{dict.account.subtitle}</p>
       </div>
+
+      {/* MercadoPago Return Banner */}
+      {paymentStatusParam && (
+        <div
+          className={`flex items-center gap-3 rounded-2xl border p-4 text-sm font-semibold ${
+            paymentStatusParam === 'success'
+              ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800'
+              : paymentStatusParam === 'pending'
+              ? 'border-amber-500/40 bg-amber-500/15 text-amber-900'
+              : 'border-red-500/40 bg-red-500/15 text-red-900'
+          }`}
+        >
+          <CreditCard className="h-5 w-5 shrink-0" />
+          <span>
+            {paymentStatusParam === 'success'
+              ? '¡Pago aprobado en MercadoPago! Tu pedido está confirmado.'
+              : paymentStatusParam === 'pending'
+              ? 'Tu pago en MercadoPago está pendiente de confirmación.'
+              : 'El pago en MercadoPago fue cancelado o rechazado. Puedes intentarlo nuevamente.'}
+          </span>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-vault-border pb-3">

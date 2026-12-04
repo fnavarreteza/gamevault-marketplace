@@ -1,14 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DEFAULT_LOCALE, isValidLocale, LOCALE_COOKIE, LOCALES } from '@/i18n/config';
-
-function detectPreferredLocale(request: NextRequest): string {
-  const cookieLocale = request.cookies.get(LOCALE_COOKIE)?.value;
-  if (cookieLocale && isValidLocale(cookieLocale)) {
-    return cookieLocale;
-  }
-
-  return DEFAULT_LOCALE;
-}
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -22,26 +12,20 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const pathnameHasLocale = LOCALES.some(
-    (locale) => pathname === `/${locale}` || pathname.startsWith(`/${locale}/`)
-  );
-
-  if (pathnameHasLocale) {
-    const activeLocale = pathname.split('/')[1];
-    const response = NextResponse.next();
-    if (isValidLocale(activeLocale)) {
-      response.cookies.set(LOCALE_COOKIE, activeLocale, {
-        path: '/',
-        maxAge: 60 * 60 * 24 * 365,
-        sameSite: 'lax',
-      });
-    }
-    return response;
+  // Redirect any legacy /en or /en/* routes to /es
+  if (pathname === '/en' || pathname.startsWith('/en/')) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.replace(/^\/en/, '/es');
+    return NextResponse.redirect(url);
   }
 
-  const preferredLocale = detectPreferredLocale(request);
+  if (pathname === '/es' || pathname.startsWith('/es/')) {
+    return NextResponse.next();
+  }
+
+  // Redirect root and any unprefixed paths to /es
   const url = request.nextUrl.clone();
-  url.pathname = `/${preferredLocale}${pathname === '/' ? '' : pathname}`;
+  url.pathname = `/es${pathname === '/' ? '' : pathname}`;
   return NextResponse.redirect(url);
 }
 

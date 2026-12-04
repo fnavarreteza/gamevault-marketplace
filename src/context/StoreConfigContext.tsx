@@ -42,7 +42,7 @@ const StoreConfigContext = createContext<StoreConfigContextValue>({
   theme: 'dark',
   setTheme: () => {},
   toggleTheme: () => {},
-  formatPrice: (amount, locale) => formatCurrency(amount, locale, 'CLP', 950),
+  formatPrice: (amount, locale) => formatCurrency(amount, locale),
   getCategoryLabel: (id) => id,
 });
 
@@ -116,8 +116,8 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
 
   const activeCategories = categories.filter((c) => c.active);
 
-  const formatPrice = (amountUsd: number, locale: Locale) =>
-    formatCurrency(amountUsd, locale, currency, settings.usdToClpRate);
+  const formatPrice = (amountClp: number, locale: Locale = 'es') =>
+    formatCurrency(amountClp, locale);
 
   const getCategoryLabel = (categoryId: string, locale: Locale) => {
     const found = categories.find((c) => c.id === categoryId);

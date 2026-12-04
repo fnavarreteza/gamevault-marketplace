@@ -93,7 +93,12 @@ export interface Bid {
   triggeredAntiSnipe: boolean;
 }
 
-export type OrderStatus = 'PAID' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus =
+  | 'PENDING_PAYMENT'
+  | 'PAID'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
 
 export interface ShippingAddress {
   fullName: string;
@@ -114,9 +119,12 @@ export interface Order {
   buyerName: string;
   orderType: 'BUY_NOW' | 'AUCTION_WIN';
   quantity: number;
-  unitPrice: number;
-  totalAmount: number;
+  unitPrice: number; // CLP
+  totalAmount: number; // CLP
   status: OrderStatus;
+  paymentProvider?: 'MERCADOPAGO';
+  mpPreferenceId?: string | null;
+  mpPaymentId?: string | null;
   shippingAddress: ShippingAddress;
   trackingNumber?: string | null;
   carrier?: string | null;

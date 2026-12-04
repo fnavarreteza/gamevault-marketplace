@@ -61,7 +61,9 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const t = dict.mobileScanner;
   const { user, isAdmin, isConfigured, loading } = useAuth();
-  const { categories, formatPrice } = useStoreConfig();
+  const { categories, settings, formatPrice } = useStoreConfig();
+  const usdToClp = settings.usdToClpRate || 950;
+  const toClp = (usd: number) => Math.round((usd * usdToClp) / 100) * 100;
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -95,10 +97,10 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const [condition, setCondition] = useState<ItemCondition>('USED_LIKE_NEW');
   const [region, setRegion] = useState<RegionCode>('NTSC-U');
 
-  const [price, setPrice] = useState('49.99');
+  const [price, setPrice] = useState('49990');
   const [stock, setStock] = useState('1');
-  const [startingBid, setStartingBid] = useState('25');
-  const [minIncrement, setMinIncrement] = useState('5');
+  const [startingBid, setStartingBid] = useState('25000');
+  const [minIncrement, setMinIncrement] = useState('5000');
   const [reservePrice, setReservePrice] = useState('');
   const [endTime, setEndTime] = useState(defaultEndDatetime);
 
@@ -185,12 +187,13 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         setPcNotice(data.warning);
       }
 
-      // Auto-suggest CIB or Loose price into price field if found
+      // Auto-suggest CIB or Loose price (converted USD -> CLP) into price field if found
       const top = list[0];
-      const suggested = top?.cibPrice ?? top?.loosePrice ?? top?.newPrice;
-      if (suggested) {
-        setPrice(String(suggested));
-        setStartingBid(String(Math.max(1, Math.round(suggested * 0.7))));
+      const suggestedUsd = top?.cibPrice ?? top?.loosePrice ?? top?.newPrice;
+      if (suggestedUsd) {
+        const suggestedClp = toClp(suggestedUsd);
+        setPrice(String(suggestedClp));
+        setStartingBid(String(Math.max(1000, Math.round((suggestedClp * 0.7) / 1000) * 1000)));
       }
     } catch {
       setPcNotice(dict.errors.generic);
@@ -669,15 +672,20 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
                   key={label}
                   type="button"
                   disabled={val == null}
-                  onClick={() => val != null && applyReferencePrice(val)}
+                  onClick={() => val != null && applyReferencePrice(toClp(val))}
                   className="flex flex-col items-center rounded-xl border border-vault-border bg-vault-surface p-2.5 text-center hover:border-emerald-400 active:scale-95 transition disabled:opacity-40"
                 >
                   <span className="text-[10px] font-medium uppercase text-slate-400">
                     {label}
                   </span>
-                  <span className="mt-1 font-mono text-sm font-extrabold text-emerald-400">
-                    {val != null ? formatPrice(val, locale) : '—'}
+                  <span className="mt-1 font-mono text-xs font-extrabold text-emerald-400">
+                    {val != null ? formatPrice(toClp(val), locale) : '—'}
                   </span>
+                  {val != null && (
+                    <span className="text-[10px] text-slate-500">
+                      ~${val.toFixed(0)} USD
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

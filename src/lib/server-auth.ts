@@ -1,28 +1,27 @@
 /**
- * Server-side helper to verify that an incoming API request comes from an authenticated
- * Firebase user whose Firestore profile has role === "admin".
- * Uses Firebase Auth REST / Firestore REST with the caller's own ID token so it works
- * cleanly on Cloud Run without needing a static service-account JSON key.
+ * Server-side helpers to verify Firebase ID tokens via Identity Toolkit & Firestore REST.
+ * Works natively on Cloud Run without needing a static service-account JSON key.
  */
-export async function verifyAdminRequest(
+export async function verifyUserRequest(
   request: Request
-): Promise<{ ok: true; uid: string } | { ok: false; status: number; error: string }> {
+): Promise<
+  | { ok: true; uid: string; email: string; idToken: string }
+  | { ok: false; status: number; error: string }
+> {
   const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
 
-  // Allow local preview mode when Firebase is not configured
   if (!projectId || !apiKey || apiKey === 'your-api-key') {
-    return { ok: true, uid: 'preview-admin' };
+    return { ok: true, uid: 'preview-user', email: 'preview@masogames.cl', idToken: '' };
   }
 
   const authHeader = request.headers.get('authorization') || '';
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   if (!match) {
-    return { ok: false, status: 401, error: 'Missing Authorization Bearer token' };
+    return { ok: false, status: 401, error: 'Falta token de autorización' };
   }
   const idToken = match[1].trim();
 
-  // 1. Verify ID token via Firebase Auth Identity Toolkit
   const lookupRes = await fetch(
     `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
     {
@@ -34,30 +33,50 @@ export async function verifyAdminRequest(
   );
 
   if (!lookupRes.ok) {
-    return { ok: false, status: 401, error: 'Invalid or expired authentication token' };
+    return { ok: false, status: 401, error: 'Token de sesión inválido o expirado' };
   }
 
   const lookupData = (await lookupRes.json()) as {
-    users?: Array<{ localId?: string }>;
+    users?: Array<{ localId?: string; email?: string }>;
   };
-  const uid = lookupData.users?.[0]?.localId;
-  if (!uid) {
-    return { ok: false, status: 401, error: 'Could not resolve user identity' };
+  const user = lookupData.users?.[0];
+  if (!user?.localId) {
+    return { ok: false, status: 401, error: 'No se pudo verificar la identidad del usuario' };
   }
 
-  // 2. Verify role === "admin" in Firestore using the user's own ID token (allowed by firestore.rules)
+  return {
+    ok: true,
+    uid: user.localId,
+    email: user.email || '',
+    idToken,
+  };
+}
+
+export async function verifyAdminRequest(
+  request: Request
+): Promise<{ ok: true; uid: string } | { ok: false; status: number; error: string }> {
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+
+  if (!projectId || !apiKey || apiKey === 'your-api-key') {
+    return { ok: true, uid: 'preview-admin' };
+  }
+
+  const userCheck = await verifyUserRequest(request);
+  if (!userCheck.ok) return userCheck;
+
   const docRes = await fetch(
     `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
       projectId
-    )}/databases/(default)/documents/users/${encodeURIComponent(uid)}`,
+    )}/databases/(default)/documents/users/${encodeURIComponent(userCheck.uid)}`,
     {
-      headers: { Authorization: `Bearer ${idToken}` },
+      headers: { Authorization: `Bearer ${userCheck.idToken}` },
       cache: 'no-store',
     }
   );
 
   if (!docRes.ok) {
-    return { ok: false, status: 403, error: 'Admin profile verification failed' };
+    return { ok: false, status: 403, error: 'No se pudo verificar el perfil de administrador' };
   }
 
   const docData = (await docRes.json()) as {
@@ -65,8 +84,8 @@ export async function verifyAdminRequest(
   };
 
   if (docData.fields?.role?.stringValue !== 'admin') {
-    return { ok: false, status: 403, error: 'Admin role required' };
+    return { ok: false, status: 403, error: 'Se requiere rol de administrador' };
   }
 
-  return { ok: true, uid };
+  return { ok: true, uid: userCheck.uid };
 }

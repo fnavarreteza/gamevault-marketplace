@@ -30,10 +30,12 @@ import { ListingFormModal } from './ListingFormModal';
 import { CountdownTimer } from './CountdownTimer';
 import { AdminCategoriesSettingsPanel } from './AdminCategoriesSettingsPanel';
 import { AdminUsersPanel } from './AdminUsersPanel';
+import { AdminAuctionSchedulerPanel } from './AdminAuctionSchedulerPanel';
 
 type AdminTab =
   | 'active'
   | 'live_auctions'
+  | 'scheduler'
   | 'ended_auctions'
   | 'orders'
   | 'settings'
@@ -226,6 +228,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
               'live_auctions',
               `${dict.admin.tabLiveAuctions} (${liveAuctions.length})`,
             ],
+            ['scheduler', 'Programar Subastas'],
             [
               'ended_auctions',
               `${dict.admin.tabEndedAuctions} (${endedAuctions.length})`,
@@ -261,6 +264,8 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
         <AdminCategoriesSettingsPanel locale={locale} />
       ) : activeTab === 'admins' ? (
         <AdminUsersPanel locale={locale} />
+      ) : activeTab === 'scheduler' ? (
+        <AdminAuctionSchedulerPanel listings={listings} locale={locale} />
       ) : activeTab !== 'orders' ? (
         displayedListings.length === 0 ? (
           <div className="rounded-2xl border border-vault-border bg-vault-surface p-12 text-center text-sm text-slate-400">

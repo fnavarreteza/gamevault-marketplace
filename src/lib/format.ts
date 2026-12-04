@@ -1,33 +1,22 @@
-import { CurrencyCode, Locale } from '@/types/marketplace';
+import { Locale } from '@/types/marketplace';
 
-export function formatCurrency(
-  amountUsd: number,
-  locale: Locale = 'en',
-  currency: CurrencyCode = 'USD',
-  usdToClpRate: number = 950
-): string {
-  if (currency === 'CLP') {
-    const clpAmount = Math.round(amountUsd * usdToClpRate);
-    return (
-      new Intl.NumberFormat('es-CL', {
-        style: 'currency',
-        currency: 'CLP',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(clpAmount) + ' CLP'
-    );
-  }
-
-  return new Intl.NumberFormat(locale === 'es' ? 'es-US' : 'en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amountUsd);
+/**
+ * Formats an amount natively in Chilean Pesos (CLP), rounded to whole pesos.
+ */
+export function formatCurrency(amountClp: number, _locale: Locale = 'es'): string {
+  const rounded = Math.round(amountClp || 0);
+  return (
+    new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(rounded) + ' CLP'
+  );
 }
 
-export function formatDateTime(timestamp: number, locale: Locale = 'en'): string {
-  return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-US', {
+export function formatDateTime(timestamp: number, _locale: Locale = 'es'): string {
+  return new Intl.DateTimeFormat('es-CL', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(timestamp));
@@ -35,7 +24,6 @@ export function formatDateTime(timestamp: number, locale: Locale = 'en'): string
 
 /**
  * Anonymizes a bidder's display name or email for public bid history.
- * e.g. "mario_collector" -> "m***r", "a" -> "a***"
  */
 export function anonymizeUsername(nameOrEmail: string, uid?: string): string {
   const clean = (nameOrEmail || 'gamer').split('@')[0].replace(/\s+/g, '');

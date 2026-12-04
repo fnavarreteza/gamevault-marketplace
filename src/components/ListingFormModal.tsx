@@ -68,16 +68,16 @@ export function ListingFormModal({
     initialListing?.listingType ?? 'BUY_NOW'
   );
 
-  // Direct Sale fields
-  const [price, setPrice] = useState(String(initialListing?.price ?? '59.99'));
+  // Direct Sale fields (CLP)
+  const [price, setPrice] = useState(String(initialListing?.price ?? '49990'));
   const [stock, setStock] = useState(String(initialListing?.stock ?? '1'));
 
-  // Auction fields
+  // Auction fields (CLP)
   const [startingBid, setStartingBid] = useState(
-    String(initialListing?.startingBid ?? '25')
+    String(initialListing?.startingBid ?? '25000')
   );
   const [minIncrement, setMinIncrement] = useState(
-    String(initialListing?.minBidIncrement ?? '5')
+    String(initialListing?.minBidIncrement ?? '5000')
   );
   const [reservePrice, setReservePrice] = useState(
     initialListing?.reservePrice != null

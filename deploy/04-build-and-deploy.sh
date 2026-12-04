@@ -31,7 +31,14 @@ SERVICE_NAME="${SERVICE_NAME:-maso-games-marketplace}"
 AR_REPO="${AR_REPO:-maso-games-repo}"
 IMAGE_URI="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/${SERVICE_NAME}:latest"
 
-echo "==> [1/3] Building multi-stage Docker image in Cloud Build..."
+echo "==> [0/4] Syncing latest Firestore security rules..."
+FIREBASE_CMD="npx --yes firebase-tools"
+if command -v firebase >/dev/null 2>&1; then
+  FIREBASE_CMD="firebase"
+fi
+${FIREBASE_CMD} deploy --only firestore:rules --project "${PROJECT_ID}" || echo "    ⚠️  Skipped auto-deploying firestore:rules (run 'firebase deploy --only firestore:rules' manually if needed)."
+
+echo "==> [1/4] Building multi-stage Docker image in Cloud Build..."
 gcloud builds submit \
   --project="${PROJECT_ID}" \
   --region="${REGION}" \

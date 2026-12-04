@@ -47,25 +47,36 @@ export function subscribeToCategories(
   );
 }
 
+function toCleanSlug(raw: string, separator: '-' | '_', upper = false): string {
+  const normalized = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  const cased = upper ? normalized.toUpperCase() : normalized.toLowerCase();
+  const regex = upper ? /[^A-Z0-9]+/g : /[^a-z0-9]+/g;
+  const trimEdge = upper ? /^_+|_+$/g : /^-+|-+$/g;
+  return cased.replace(regex, separator).replace(trimEdge, '');
+}
+
 export async function saveCategory(category: Category): Promise<void> {
   if (!isFirebaseConfigured || !db) {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
-  const cleanId = category.id
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+  const cleanId = toCleanSlug(category.id || category.name.es || category.name.en, '_', true);
   if (!cleanId) throw new Error('INVALID_CATEGORY_ID');
 
-  await setDoc(doc(db, 'categories', cleanId), {
-    name: {
-      en: category.name.en.trim(),
-      es: category.name.es.trim(),
+  await setDoc(
+    doc(db, 'categories', cleanId),
+    {
+      name: {
+        en: category.name.en.trim(),
+        es: category.name.es.trim(),
+      },
+      order: Number(category.order) || 1,
+      active: Boolean(category.active),
     },
-    order: Number(category.order) || 1,
-    active: Boolean(category.active),
-  });
+    { merge: true }
+  );
 }
 
 export async function deleteCategory(categoryId: string): Promise<void> {
@@ -155,20 +166,19 @@ export async function saveStore(store: Omit<Store, 'createdAt'> & { createdAt?: 
   if (!isFirebaseConfigured || !db) {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
-  const cleanId = store.id
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (!cleanId) throw new Error('INVALID_STORE_ID');
+  const cleanId = toCleanSlug(store.id || store.name, '-', false) || `tienda-${Date.now()}`;
 
-  await setDoc(doc(db, 'stores', cleanId), {
-    name: store.name.trim(),
-    location: (store.location || '').trim(),
-    description: (store.description || '').trim(),
-    active: Boolean(store.active),
-    createdAt: store.createdAt ?? Date.now(),
-  });
+  await setDoc(
+    doc(db, 'stores', cleanId),
+    {
+      name: store.name.trim(),
+      location: (store.location || '').trim(),
+      description: (store.description || '').trim(),
+      active: Boolean(store.active),
+      createdAt: store.createdAt ?? Date.now(),
+    },
+    { merge: true }
+  );
 }
 
 export async function deleteStore(storeId: string): Promise<void> {

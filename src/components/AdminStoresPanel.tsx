@@ -89,11 +89,16 @@ export function AdminStoresPanel({ listings }: AdminStoresPanelProps) {
       );
       resetForm();
     } catch (err) {
-      setError(
-        err instanceof Error && err.message === 'FIREBASE_NOT_CONFIGURED'
-          ? 'Configura Firebase en .env.local para guardar tiendas.'
-          : 'No se pudo guardar la tienda.'
-      );
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'FIREBASE_NOT_CONFIGURED') {
+        setError('Configura Firebase en .env.local para guardar tiendas.');
+      } else if (msg.toLowerCase().includes('permission') || msg.includes('permission-denied')) {
+        setError(
+          'Permiso denegado en Firestore para la colección "stores". Ejecuta "firebase deploy --only firestore:rules" en Google Cloud Shell y vuelve a intentar.'
+        );
+      } else {
+        setError(`No se pudo guardar la tienda: ${msg || 'error desconocido'}`);
+      }
     } finally {
       setSaving(false);
     }

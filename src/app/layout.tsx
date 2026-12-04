@@ -2,9 +2,12 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'GameVault | Video Game Marketplace & Live Auctions',
+  title: 'Maso games | Video Game Marketplace & Live Auctions',
   description:
     'Buy It Now and Real-Time Auctions for Nintendo Switch, PS5, Xbox, Retro Classics, PC Gaming, and Accessories.',
+  icons: {
+    icon: '/logo.webp',
+  },
 };
 
 export default function RootLayout({
@@ -14,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen flex flex-col bg-vault-bg text-slate-100">
+      <body className="min-h-screen flex flex-col bg-vault-bg text-[#e5e7eb]">
         {children}
       </body>
     </html>

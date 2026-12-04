@@ -122,7 +122,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
           <p className="text-sm text-slate-400">{dict.admin.accessDeniedHint}</p>
           <Link
             href={`/${locale}`}
-            className="inline-block rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
           >
             {dict.pdp.backToMarketplace}
           </Link>
@@ -154,7 +154,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
             setEditingListing(null);
             setFormOpen(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 transition shadow-lg shadow-indigo-950/50"
+          className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-500 transition shadow-lg shadow-red-950/50"
         >
           <Plus className="h-4 w-4" />
           {dict.admin.createListing}
@@ -183,7 +183,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
           <p className="text-xs font-medium uppercase text-slate-400">
             {dict.admin.statsPendingShip}
           </p>
-          <p className="mt-2 text-2xl font-extrabold text-indigo-400">
+          <p className="mt-2 text-2xl font-extrabold text-red-400">
             {pendingShipments}
           </p>
         </div>
@@ -219,7 +219,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
             onClick={() => setActiveTab(tab)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               activeTab === tab
-                ? 'bg-indigo-600 text-white'
+                ? 'bg-red-600 text-white'
                 : 'bg-vault-surface text-slate-400 hover:text-white'
             }`}
           >
@@ -264,7 +264,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                     </div>
                     <Link
                       href={`/${locale}/listings/${item.id}`}
-                      className="mt-1 block text-sm font-bold text-white hover:text-indigo-300"
+                      className="mt-1 block text-sm font-bold text-white hover:text-red-300"
                     >
                       {getLocalizedText(item.title, locale)}
                     </Link>
@@ -322,7 +322,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                       setEditingListing(item);
                       setFormOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-vault-border bg-vault-surface px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-indigo-500"
+                    className="inline-flex items-center gap-1 rounded-lg border border-vault-border bg-vault-surface px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-red-500"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     {dict.admin.edit}
@@ -375,19 +375,19 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                   </span>
                 </div>
                 <p className="text-sm font-bold text-white">
-                  {getLocalizedText(order.listingTitle, locale)} (×
+                  {getLocalizedText(order.listingTitle, locale)} (Ã—
                   {order.quantity})
                 </p>
                 <p className="text-xs text-slate-400">
-                  {order.buyerName} ({order.buyerEmail}) —{' '}
+                  {order.buyerName} ({order.buyerEmail}) â€”{' '}
                   {order.shippingAddress.street}, {order.shippingAddress.city},{' '}
                   {order.shippingAddress.state}{' '}
                   {order.shippingAddress.postalCode},{' '}
                   {order.shippingAddress.country}
                 </p>
                 {order.trackingNumber && (
-                  <p className="text-xs font-medium text-indigo-300">
-                    {dict.account.tracking}: {order.carrier} —{' '}
+                  <p className="text-xs font-medium text-red-300">
+                    {dict.account.tracking}: {order.carrier} â€”{' '}
                     <span className="font-mono">{order.trackingNumber}</span>
                   </p>
                 )}
@@ -404,7 +404,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                     setTrackingNumber(order.trackingNumber ?? '');
                     setCarrier(order.carrier ?? '');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
                 >
                   <Truck className="h-4 w-4" />
                   {dict.admin.markShipped}
@@ -455,7 +455,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                   value={carrier}
                   onChange={(e) => setCarrier(e.target.value)}
                   placeholder="USPS / UPS / DHL"
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -467,7 +467,7 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
                   type="text"
                   value={trackingNumber}
                   onChange={(e) => setTrackingNumber(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 font-mono text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 font-mono text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">

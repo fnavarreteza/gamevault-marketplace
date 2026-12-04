@@ -85,7 +85,7 @@ export function ImageGallery({ images, alt, zoomHint }: ImageGalleryProps) {
               onClick={() => setActiveIndex(idx)}
               className={`aspect-square overflow-hidden rounded-xl border-2 transition ${
                 idx === activeIndex
-                  ? 'border-indigo-500 ring-2 ring-indigo-500/30'
+                  ? 'border-red-500 ring-2 ring-red-500/30'
                   : 'border-vault-border opacity-70 hover:opacity-100'
               }`}
             >

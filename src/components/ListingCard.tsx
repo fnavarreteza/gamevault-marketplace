@@ -33,7 +33,7 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
   return (
     <Link
       href={`/${locale}/listings/${listing.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-vault-border bg-vault-card transition duration-200 hover:-translate-y-0.5 hover:border-indigo-500/60 hover:shadow-xl hover:shadow-indigo-950/40"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-vault-border bg-vault-card transition duration-200 hover:-translate-y-0.5 hover:border-red-500/60 hover:shadow-xl hover:shadow-red-950/40"
     >
       {/* Image */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-vault-surface">
@@ -70,7 +70,7 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
         </span>
 
         {/* Condition Badge */}
-        <span className="absolute bottom-3 left-3 rounded-md bg-slate-950/85 px-2 py-0.5 text-[11px] font-medium text-indigo-200 border border-indigo-500/30">
+        <span className="absolute bottom-3 left-3 rounded-md bg-slate-950/85 px-2 py-0.5 text-[11px] font-medium text-red-200 border border-red-500/30">
           {dict.conditions[listing.condition]}
         </span>
       </div>
@@ -78,7 +78,7 @@ export function ListingCard({ listing, locale }: ListingCardProps) {
       {/* Content */}
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          <h3 className="line-clamp-2 text-sm font-semibold text-white group-hover:text-indigo-300 transition">
+          <h3 className="line-clamp-2 text-sm font-semibold text-white group-hover:text-red-300 transition">
             {title}
           </h3>
         </div>

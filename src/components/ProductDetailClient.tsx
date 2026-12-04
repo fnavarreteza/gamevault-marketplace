@@ -51,7 +51,7 @@ export function ProductDetailClient({
         <p className="text-xl font-bold text-white">{dict.pdp.notFound}</p>
         <Link
           href={`/${locale}`}
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
         >
           <ArrowLeft className="h-4 w-4" />
           {dict.pdp.backToMarketplace}
@@ -101,7 +101,7 @@ export function ProductDetailClient({
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-vault-border bg-vault-surface p-4">
                 <dt className="flex items-center gap-1.5 text-xs font-medium uppercase text-slate-400">
-                  <Layers className="h-3.5 w-3.5 text-indigo-400" />
+                  <Layers className="h-3.5 w-3.5 text-red-400" />
                   {dict.pdp.platform}
                 </dt>
                 <dd className="mt-1 text-sm font-semibold text-white">
@@ -110,7 +110,7 @@ export function ProductDetailClient({
               </div>
               <div className="rounded-xl border border-vault-border bg-vault-surface p-4">
                 <dt className="flex items-center gap-1.5 text-xs font-medium uppercase text-slate-400">
-                  <Globe2 className="h-3.5 w-3.5 text-indigo-400" />
+                  <Globe2 className="h-3.5 w-3.5 text-red-400" />
                   {dict.pdp.region}
                 </dt>
                 <dd className="mt-1 text-sm font-semibold text-white">
@@ -119,7 +119,7 @@ export function ProductDetailClient({
               </div>
               <div className="rounded-xl border border-vault-border bg-vault-surface p-4">
                 <dt className="flex items-center gap-1.5 text-xs font-medium uppercase text-slate-400">
-                  <Shield className="h-3.5 w-3.5 text-indigo-400" />
+                  <Shield className="h-3.5 w-3.5 text-red-400" />
                   {dict.pdp.condition}
                 </dt>
                 <dd className="mt-1 text-sm font-semibold text-white">
@@ -128,11 +128,11 @@ export function ProductDetailClient({
               </div>
               <div className="rounded-xl border border-vault-border bg-vault-surface p-4 sm:col-span-2">
                 <dt className="flex items-center gap-1.5 text-xs font-medium uppercase text-slate-400">
-                  <CheckSquare className="h-3.5 w-3.5 text-indigo-400" />
+                  <CheckSquare className="h-3.5 w-3.5 text-red-400" />
                   {dict.pdp.includedAccessories}
                 </dt>
                 <dd className="mt-1 text-sm text-slate-200">
-                  {accessories || '—'}
+                  {accessories || 'â€”'}
                 </dd>
               </div>
             </dl>
@@ -143,7 +143,7 @@ export function ProductDetailClient({
         <div className="space-y-6 lg:col-span-5">
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
-              <span className="rounded-md bg-indigo-500/15 px-2.5 py-1 text-xs font-semibold text-indigo-300">
+              <span className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-300">
                 {dict.platforms[listing.platform]}
               </span>
               <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-medium text-slate-300">

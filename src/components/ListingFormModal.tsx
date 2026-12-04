@@ -263,7 +263,7 @@ export function ListingFormModal({
 
           {/* Bilingual Title & Description */}
           <div className="space-y-4 rounded-xl border border-vault-border bg-vault-bg/60 p-4">
-            <p className="text-xs text-indigo-300">
+            <p className="text-xs text-red-300">
               {dict.admin.formBilingualHint}
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -275,7 +275,7 @@ export function ListingFormModal({
                   type="text"
                   value={titleEn}
                   onChange={(e) => setTitleEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -286,7 +286,7 @@ export function ListingFormModal({
                   type="text"
                   value={titleEs}
                   onChange={(e) => setTitleEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -300,7 +300,7 @@ export function ListingFormModal({
                   rows={3}
                   value={descEn}
                   onChange={(e) => setDescEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -311,7 +311,7 @@ export function ListingFormModal({
                   rows={3}
                   value={descEs}
                   onChange={(e) => setDescEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -325,7 +325,7 @@ export function ListingFormModal({
                   type="text"
                   value={accEn}
                   onChange={(e) => setAccEn(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -336,7 +336,7 @@ export function ListingFormModal({
                   type="text"
                   value={accEs}
                   onChange={(e) => setAccEs(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -351,7 +351,7 @@ export function ListingFormModal({
               <select
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as Platform)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
                 {PLATFORMS.map((p) => (
                   <option key={p} value={p}>
@@ -367,7 +367,7 @@ export function ListingFormModal({
               <select
                 value={condition}
                 onChange={(e) => setCondition(e.target.value as ItemCondition)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
                 {CONDITIONS.map((c) => (
                   <option key={c} value={c}>
@@ -383,7 +383,7 @@ export function ListingFormModal({
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value as RegionCode)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               >
                 {REGIONS.map((r) => (
                   <option key={r} value={r}>
@@ -408,7 +408,7 @@ export function ListingFormModal({
                   min="0.01"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -422,7 +422,7 @@ export function ListingFormModal({
                   step="1"
                   value={stock}
                   onChange={(e) => setStock(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -440,7 +440,7 @@ export function ListingFormModal({
                     min="1"
                     value={startingBid}
                     onChange={(e) => setStartingBid(e.target.value)}
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -454,7 +454,7 @@ export function ListingFormModal({
                     min="1"
                     value={minIncrement}
                     onChange={(e) => setMinIncrement(e.target.value)}
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -465,10 +465,10 @@ export function ListingFormModal({
                     type="number"
                     step="0.01"
                     min="1"
-                    placeholder="—"
+                    placeholder="â€”"
                     value={reservePrice}
                     onChange={(e) => setReservePrice(e.target.value)}
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -482,7 +482,7 @@ export function ListingFormModal({
                     type="datetime-local"
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -494,7 +494,7 @@ export function ListingFormModal({
                     type="datetime-local"
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -521,8 +521,8 @@ export function ListingFormModal({
                 onClick={() => fileInputRef.current?.click()}
                 className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition ${
                   dragActive
-                    ? 'border-indigo-400 bg-indigo-500/10'
-                    : 'border-vault-border bg-vault-bg hover:border-indigo-500/60'
+                    ? 'border-red-400 bg-red-500/10'
+                    : 'border-vault-border bg-vault-bg hover:border-red-500/60'
                 }`}
               >
                 <input
@@ -534,13 +534,13 @@ export function ListingFormModal({
                   onChange={(e) => handleFilesSelected(e.target.files)}
                 />
                 {uploading ? (
-                  <div className="flex items-center gap-2 text-sm text-indigo-300">
+                  <div className="flex items-center gap-2 text-sm text-red-300">
                     <Loader2 className="h-5 w-5 animate-spin" />
                     <span>{uploadStatus}</span>
                   </div>
                 ) : (
                   <>
-                    <UploadCloud className="h-8 w-8 text-indigo-400" />
+                    <UploadCloud className="h-8 w-8 text-red-400" />
                     <p className="mt-2 text-sm font-medium text-slate-200">
                       {dict.admin.formDropzone}
                     </p>
@@ -594,7 +594,7 @@ export function ListingFormModal({
             <button
               type="submit"
               disabled={saving || uploading}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60"
             >
               {saving ? (
                 <>

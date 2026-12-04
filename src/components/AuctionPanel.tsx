@@ -140,7 +140,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
                 : dict.pdp.reserveNotMetBadge}
             </span>
           ) : (
-            <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
+            <span className="rounded-full bg-red-500/15 px-2.5 py-0.5 text-xs font-semibold text-red-300">
               {dict.pdp.noReserveBadge}
             </span>
           )}
@@ -162,7 +162,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
               {listing.highestBidderName && (
                 <>
                   {' '}
-                  • <span className="text-slate-200">{listing.highestBidderName}</span>
+                  â€¢ <span className="text-slate-200">{listing.highestBidderName}</span>
                 </>
               )}
             </p>
@@ -253,7 +253,7 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
             ) : (
               <Link
                 href={`/${locale}/auth`}
-                className="block w-full rounded-xl bg-indigo-600 py-3.5 text-center text-sm font-bold text-white hover:bg-indigo-500 transition"
+                className="block w-full rounded-xl bg-red-600 py-3.5 text-center text-sm font-bold text-white hover:bg-red-500 transition"
               >
                 {dict.pdp.signInToBid}
               </Link>
@@ -276,8 +276,8 @@ export function AuctionPanel({ listing, locale }: AuctionPanelProps) {
         )}
 
         {/* Anti-Sniping Notice */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-indigo-500/25 bg-indigo-500/10 p-3 text-xs text-indigo-200">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-200">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
           <p>{dict.pdp.antiSnipeNotice}</p>
         </div>
       </div>

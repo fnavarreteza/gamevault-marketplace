@@ -145,7 +145,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
           </p>
           <Link
             href={`/${locale}/auth`}
-            className="inline-block rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-500"
+            className="inline-block rounded-xl bg-red-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-red-500"
           >
             {dict.nav.signIn}
           </Link>
@@ -170,7 +170,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
           onClick={() => setActiveTab('bids')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
             activeTab === 'bids'
-              ? 'bg-indigo-600 text-white'
+              ? 'bg-red-600 text-white'
               : 'bg-vault-surface text-slate-400 hover:text-white'
           }`}
         >
@@ -182,7 +182,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
           onClick={() => setActiveTab('won')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
             activeTab === 'won'
-              ? 'bg-indigo-600 text-white'
+              ? 'bg-red-600 text-white'
               : 'bg-vault-surface text-slate-400 hover:text-white'
           }`}
         >
@@ -194,7 +194,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
           onClick={() => setActiveTab('orders')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
             activeTab === 'orders'
-              ? 'bg-indigo-600 text-white'
+              ? 'bg-red-600 text-white'
               : 'bg-vault-surface text-slate-400 hover:text-white'
           }`}
         >
@@ -244,7 +244,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                     </div>
                     <Link
                       href={`/${locale}/listings/${listing.id}`}
-                      className="mt-1 block text-sm font-bold text-white hover:text-indigo-300"
+                      className="mt-1 block text-sm font-bold text-white hover:text-red-300"
                     >
                       {getLocalizedText(listing.title, locale)}
                     </Link>
@@ -253,7 +253,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                       <span className="font-mono font-semibold text-white">
                         {formatCurrency(userHighestBid, locale)}
                       </span>{' '}
-                      • {dict.account.currentHighBid}:{' '}
+                      â€¢ {dict.account.currentHighBid}:{' '}
                       <span className="font-mono font-semibold text-amber-300">
                         {formatCurrency(listing.currentBid ?? 0, locale)}
                       </span>
@@ -356,7 +356,7 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                           order.status === 'SHIPPED' ||
                           order.status === 'DELIVERED'
                             ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-indigo-500/15 text-indigo-300'
+                            : 'bg-red-500/15 text-red-300'
                         }`}
                       >
                         {dict.orderStatuses[order.status]}
@@ -370,10 +370,10 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
                       {formatDateTime(order.createdAt, locale)}
                     </p>
                     <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                      <Truck className="h-3.5 w-3.5 text-indigo-400" />
+                      <Truck className="h-3.5 w-3.5 text-red-400" />
                       {order.trackingNumber ? (
-                        <span className="text-indigo-300">
-                          {dict.account.tracking}: {order.carrier} —{' '}
+                        <span className="text-red-300">
+                          {dict.account.tracking}: {order.carrier} â€”{' '}
                           <span className="font-mono">{order.trackingNumber}</span>
                         </span>
                       ) : (

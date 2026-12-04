@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Gamepad2,
   Gavel,
   Globe,
   LogOut,
@@ -52,14 +51,17 @@ export function Navbar({ locale }: NavbarProps) {
         {/* Brand */}
         <Link
           href={`/${locale}`}
-          className="flex items-center gap-2.5 text-white hover:opacity-90 transition"
+          className="flex items-center gap-3 text-white hover:opacity-90 transition"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 shadow-lg shadow-indigo-500/20">
-            <Gamepad2 className="h-5 w-5 text-white" />
-          </div>
+          <img
+            src="/logo.webp"
+            alt={dict.brand.name}
+            className="h-11 w-11 rounded-lg object-cover border border-vault-border bg-vault-bg shadow-md"
+          />
           <div className="leading-tight">
-            <span className="text-lg font-bold tracking-tight">
-              {dict.brand.name}
+            <span className="text-lg font-extrabold tracking-tight">
+              <span className="text-red-500">Maso</span>{' '}
+              <span className="text-vault-shell">games</span>
             </span>
             <span className="hidden sm:block text-[11px] text-slate-400">
               {dict.brand.tagline}
@@ -104,7 +106,7 @@ export function Navbar({ locale }: NavbarProps) {
               onClick={() => switchLocale('en')}
               className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
                 locale === 'en'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-red-600 text-white'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -115,7 +117,7 @@ export function Navbar({ locale }: NavbarProps) {
               onClick={() => switchLocale('es')}
               className={`rounded-md px-2 py-1 text-xs font-semibold transition ${
                 locale === 'es'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-red-600 text-white'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -128,7 +130,7 @@ export function Navbar({ locale }: NavbarProps) {
               {isAdmin && (
                 <Link
                   href={`/${locale}/admin`}
-                  className="flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-sm font-medium text-indigo-300 hover:bg-indigo-500/25 transition"
+                  className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-sm font-medium text-red-300 hover:bg-red-500/25 transition"
                 >
                   <ShieldCheck className="h-4 w-4" />
                   {dict.nav.admin}
@@ -155,7 +157,7 @@ export function Navbar({ locale }: NavbarProps) {
           ) : (
             <Link
               href={`/${locale}/auth`}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 transition shadow-sm"
+              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 transition shadow-sm"
             >
               {dict.nav.signIn}
             </Link>
@@ -209,7 +211,7 @@ export function Navbar({ locale }: NavbarProps) {
                 type="button"
                 onClick={() => switchLocale('en')}
                 className={`rounded px-3 py-1 text-xs font-semibold ${
-                  locale === 'en' ? 'bg-indigo-600 text-white' : 'bg-vault-card text-slate-300'
+                  locale === 'en' ? 'bg-red-600 text-white' : 'bg-vault-card text-slate-300'
                 }`}
               >
                 English
@@ -218,10 +220,10 @@ export function Navbar({ locale }: NavbarProps) {
                 type="button"
                 onClick={() => switchLocale('es')}
                 className={`rounded px-3 py-1 text-xs font-semibold ${
-                  locale === 'es' ? 'bg-indigo-600 text-white' : 'bg-vault-card text-slate-300'
+                  locale === 'es' ? 'bg-red-600 text-white' : 'bg-vault-card text-slate-300'
                 }`}
               >
-                Español
+                EspaÃ±ol
               </button>
             </div>
           </div>
@@ -233,7 +235,7 @@ export function Navbar({ locale }: NavbarProps) {
                   <Link
                     href={`/${locale}/admin`}
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-lg bg-indigo-500/20 px-3 py-2 text-sm font-medium text-indigo-300"
+                    className="rounded-lg bg-red-500/20 px-3 py-2 text-sm font-medium text-red-300"
                   >
                     {dict.nav.admin}
                   </Link>
@@ -257,7 +259,7 @@ export function Navbar({ locale }: NavbarProps) {
               <Link
                 href={`/${locale}/auth`}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-semibold text-white"
+                className="rounded-lg bg-red-600 px-3 py-2 text-center text-sm font-semibold text-white"
               >
                 {dict.nav.signIn}
               </Link>

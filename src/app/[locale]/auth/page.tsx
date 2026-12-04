@@ -78,14 +78,14 @@ export default function AuthPage({
     return (
       <div className="mx-auto max-w-md px-4 py-20 text-center">
         <div className="rounded-2xl border border-vault-border bg-vault-card p-8 space-y-4">
-          <Gamepad2 className="mx-auto h-10 w-10 text-indigo-400" />
+          <Gamepad2 className="mx-auto h-10 w-10 text-red-400" />
           <p className="text-sm text-slate-400">{dict.auth.alreadySignedIn}</p>
           <p className="text-lg font-bold text-white">
             {profile?.displayName || user.email}
           </p>
           <Link
             href={`/${locale}`}
-            className="inline-block rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+            className="inline-block rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
           >
             {dict.auth.goToMarketplace}
           </Link>
@@ -98,9 +98,11 @@ export default function AuthPage({
     <div className="mx-auto max-w-md px-4 py-12">
       <div className="rounded-2xl border border-vault-border bg-vault-card p-8 shadow-xl">
         <div className="text-center mb-6">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600">
-            <Gamepad2 className="h-6 w-6 text-white" />
-          </div>
+          <img
+            src="/logo.webp"
+            alt={dict.brand.name}
+            className="mx-auto mb-3 h-20 w-20 rounded-xl border border-vault-border bg-vault-bg object-contain p-1 shadow-lg"
+          />
           <h1 className="text-2xl font-extrabold text-white">
             {mode === 'signin' ? dict.auth.welcomeBack : dict.auth.createAccount}
           </h1>
@@ -125,7 +127,7 @@ export default function AuthPage({
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
               />
             </div>
           )}
@@ -139,7 +141,7 @@ export default function AuthPage({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
             />
           </div>
 
@@ -153,7 +155,7 @@ export default function AuthPage({
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3.5 py-2.5 text-sm text-white focus:border-red-500 focus:outline-none"
             />
           </div>
 
@@ -166,7 +168,7 @@ export default function AuthPage({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white hover:bg-indigo-500 transition disabled:opacity-60"
+            className="w-full rounded-xl bg-red-600 py-3 text-sm font-bold text-white hover:bg-red-500 transition disabled:opacity-60"
           >
             {mode === 'signin' ? dict.auth.signInBtn : dict.auth.signUpBtn}
           </button>
@@ -195,7 +197,7 @@ export default function AuthPage({
             setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
             setError(null);
           }}
-          className="mt-5 block w-full text-center text-xs font-medium text-indigo-400 hover:text-indigo-300"
+          className="mt-5 block w-full text-center text-xs font-medium text-red-400 hover:text-red-300"
         >
           {mode === 'signin'
             ? dict.auth.switchToSignUp

@@ -8,25 +8,25 @@
   }
 
   body {
-    @apply bg-vault-bg text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply bg-vault-bg text-[#e5e7eb] antialiased selection:bg-red-600/35 selection:text-red-100;
   }
 }
 
-/* Subtle custom scrollbar */
+/* Retro NES charcoal scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0b0f19;
+  background: #23272e;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #25314d;
+  background: #454c59;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #384870;
+  background: #dc2626;
 }

@@ -106,7 +106,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
               disabled={quantity <= 1}
-              className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-indigo-500 disabled:opacity-40"
+              className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-red-500 disabled:opacity-40"
               aria-label="Decrease quantity"
             >
               <Minus className="h-4 w-4" />
@@ -118,7 +118,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
               type="button"
               onClick={() => setQuantity((q) => Math.min(stock, q + 1))}
               disabled={quantity >= stock}
-              className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-indigo-500 disabled:opacity-40"
+              className="rounded-lg border border-vault-border bg-vault-bg p-1.5 text-white hover:border-red-500 disabled:opacity-40"
               aria-label="Increase quantity"
             >
               <Plus className="h-4 w-4" />
@@ -149,12 +149,12 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
           }}
           className="w-full rounded-xl bg-emerald-500 py-3.5 text-sm font-bold text-slate-950 hover:bg-emerald-400 transition shadow-lg shadow-emerald-950/40"
         >
-          {dict.pdp.buyNowCta} — {formatCurrency(totalAmount, locale)}
+          {dict.pdp.buyNowCta} â€” {formatCurrency(totalAmount, locale)}
         </button>
       ) : (
         <Link
           href={`/${locale}/auth`}
-          className="block w-full rounded-xl bg-indigo-600 py-3.5 text-center text-sm font-bold text-white hover:bg-indigo-500 transition"
+          className="block w-full rounded-xl bg-red-600 py-3.5 text-center text-sm font-bold text-white hover:bg-red-500 transition"
         >
           {dict.pdp.signInToBuy}
         </Link>
@@ -189,7 +189,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                 <div className="flex justify-center gap-3 pt-2">
                   <Link
                     href={`/${locale}/account`}
-                    className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500"
+                    className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
                   >
                     {dict.pdp.viewInAccount}
                   </Link>
@@ -210,7 +210,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                   </p>
                   <div className="mt-1 flex justify-between text-slate-400">
                     <span>
-                      {dict.pdp.quantity}: {quantity} ×{' '}
+                      {dict.pdp.quantity}: {quantity} Ã—{' '}
                       {formatCurrency(unitPrice, locale)}
                     </span>
                     <span className="font-bold text-emerald-400">
@@ -231,7 +231,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                     onChange={(e) =>
                       setAddress({ ...address, fullName: e.target.value })
                     }
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                   />
                   <input
                     required
@@ -241,7 +241,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                     onChange={(e) =>
                       setAddress({ ...address, street: e.target.value })
                     }
-                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                   />
                   <div className="grid grid-cols-2 gap-3">
                     <input
@@ -252,7 +252,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                       onChange={(e) =>
                         setAddress({ ...address, city: e.target.value })
                       }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                     />
                     <input
                       required
@@ -262,7 +262,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                       onChange={(e) =>
                         setAddress({ ...address, state: e.target.value })
                       }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -274,7 +274,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                       onChange={(e) =>
                         setAddress({ ...address, postalCode: e.target.value })
                       }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                     />
                     <input
                       required
@@ -284,7 +284,7 @@ export function BuyNowPanel({ listing, locale }: BuyNowPanelProps) {
                       onChange={(e) =>
                         setAddress({ ...address, country: e.target.value })
                       }
-                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                      className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
                     />
                   </div>
                 </div>

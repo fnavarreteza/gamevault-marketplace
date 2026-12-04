@@ -232,7 +232,7 @@ export interface Dictionary {
 
 const en: Dictionary = {
   brand: {
-    name: 'GameVault',
+    name: 'Maso games',
     tagline: 'Direct Sales & Real-Time Gaming Auctions',
   },
   nav: {
@@ -379,8 +379,8 @@ const en: Dictionary = {
     notFound: 'Listing not found.',
   },
   auth: {
-    welcomeBack: 'Welcome back to GameVault',
-    createAccount: 'Create your GameVault account',
+    welcomeBack: 'Welcome back to Maso games',
+    createAccount: 'Create your Maso games account',
     subtitle: 'Bid on live gaming auctions and purchase curated titles securely.',
     email: 'Email Address',
     password: 'Password',
@@ -488,7 +488,7 @@ const en: Dictionary = {
 
 const es: Dictionary = {
   brand: {
-    name: 'GameVault',
+    name: 'Maso games',
     tagline: 'Ventas Directas y Subastas de Videojuegos en Tiempo Real',
   },
   nav: {
@@ -635,8 +635,8 @@ const es: Dictionary = {
     notFound: 'Anuncio no encontrado.',
   },
   auth: {
-    welcomeBack: 'Bienvenido de nuevo a GameVault',
-    createAccount: 'Crea tu cuenta en GameVault',
+    welcomeBack: 'Bienvenido de nuevo a Maso games',
+    createAccount: 'Crea tu cuenta en Maso games',
     subtitle: 'Puja en subastas de videojuegos en vivo y compra títulos seleccionados.',
     email: 'Correo Electrónico',
     password: 'Contraseña',

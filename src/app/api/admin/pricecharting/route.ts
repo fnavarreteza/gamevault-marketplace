@@ -11,7 +11,7 @@ export interface PriceChartingResult {
   url: string;
 }
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.8-flash-preview', 'gemini-2.5-flash'];
 
 function sanitizePrice(v: unknown): number | null {
   if (v == null || v === '') return null;

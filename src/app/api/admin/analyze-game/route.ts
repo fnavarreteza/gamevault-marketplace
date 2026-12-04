@@ -37,7 +37,7 @@ const VALID_REGIONS = new Set<RegionCode>([
   'NTSC-J',
 ]);
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.8-flash-preview', 'gemini-2.5-flash'];
 
 export async function POST(request: Request) {
   const authCheck = await verifyAdminRequest(request);

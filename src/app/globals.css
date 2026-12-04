@@ -3,23 +3,21 @@
 @tailwind utilities;
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
-
   body {
-    @apply bg-vault-bg text-[#e5e7eb] antialiased selection:bg-red-600/35 selection:text-red-100;
+    background-color: #d5d8dc;
+    color: #1f2329;
+    @apply antialiased selection:bg-red-600/30 selection:text-red-950;
   }
 }
 
-/* Retro NES charcoal scrollbar */
+/* Retro NES controller scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #23272e;
+  background: #c5c9cf;
 }
 
 ::-webkit-scrollbar-thumb {

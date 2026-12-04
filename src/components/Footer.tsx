@@ -6,7 +6,7 @@ export function Footer({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
 
   return (
-    <footer className="mt-16 border-t border-vault-border bg-vault-surface/60">
+    <footer className="mt-16 border-t border-vault-border bg-vault-bg">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-8 text-xs text-slate-400 sm:flex-row sm:px-6 lg:px-8">
         <p>
           © {new Date().getFullYear()} {dict.brand.name}. {dict.footer.rights}

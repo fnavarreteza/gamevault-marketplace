@@ -157,10 +157,10 @@ export function BuyerDashboardClient({ locale }: { locale: Locale }) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       <div>
-        <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+        <h1 className="text-2xl font-extrabold text-[#1f2329] sm:text-3xl">
           {dict.account.title}
         </h1>
-        <p className="mt-1 text-sm text-slate-400">{dict.account.subtitle}</p>
+        <p className="mt-1 text-sm text-[#4b505a]">{dict.account.subtitle}</p>
       </div>
 
       {/* Tabs */}

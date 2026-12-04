@@ -48,7 +48,7 @@ export function ProductDetailClient({
   if (!listing) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
-        <p className="text-xl font-bold text-white">{dict.pdp.notFound}</p>
+        <p className="text-xl font-bold text-[#1f2329]">{dict.pdp.notFound}</p>
         <Link
           href={`/${locale}`}
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-500"
@@ -68,7 +68,7 @@ export function ProductDetailClient({
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <Link
         href={`/${locale}`}
-        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 hover:text-white transition"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#323844] hover:text-red-600 transition"
       >
         <ArrowLeft className="h-4 w-4" />
         {dict.pdp.backToMarketplace}
@@ -143,14 +143,14 @@ export function ProductDetailClient({
         <div className="space-y-6 lg:col-span-5">
           <div>
             <div className="mb-2 flex flex-wrap gap-2">
-              <span className="rounded-md bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-300">
+              <span className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
                 {dict.platforms[listing.platform]}
               </span>
-              <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-medium text-slate-300">
+              <span className="rounded-md border border-vault-border bg-vault-surface px-2.5 py-1 text-xs font-medium text-slate-200">
                 {dict.conditions[listing.condition]}
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#1f2329] sm:text-3xl">
               {title}
             </h1>
           </div>

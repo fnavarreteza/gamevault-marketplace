@@ -143,10 +143,10 @@ export function AdminDashboardClient({ locale }: { locale: Locale }) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+          <h1 className="text-2xl font-extrabold text-[#1f2329] sm:text-3xl">
             {dict.admin.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-400">{dict.admin.subtitle}</p>
+          <p className="mt-1 text-sm text-[#4b505a]">{dict.admin.subtitle}</p>
         </div>
         <button
           type="button"

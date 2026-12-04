@@ -162,7 +162,7 @@ export function StorefrontClient({ locale }: { locale: Locale }) {
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Preview Mode Banner when Firebase isn't configured */}
       {!isFirebaseConfigured && (
-        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200">
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-vault-bg p-4 text-sm text-amber-200 shadow-sm">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
           <p>{dict.hero.demoBanner}</p>
         </div>

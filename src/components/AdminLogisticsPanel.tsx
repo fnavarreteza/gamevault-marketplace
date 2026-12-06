@@ -5,6 +5,7 @@ import {
   Bell,
   CheckCircle2,
   Clock,
+  Edit3,
   ExternalLink,
   Gavel,
   Loader2,
@@ -12,6 +13,7 @@ import {
   Package,
   Plus,
   Printer,
+  RotateCcw,
   Save,
   Search,
   Send,
@@ -27,6 +29,8 @@ import { getLocalizedText } from '@/i18n/get-localized';
 import { formatDateTime } from '@/lib/format';
 import {
   cancelExpiredPendingOrderAtomic,
+  cancelOrderAndReleaseStockAtomic,
+  deleteOrderAtomic,
   ORDER_PAYMENT_TIMEOUT_MS,
   updateOrderLogistics,
 } from '@/lib/services/orders';
@@ -82,14 +86,24 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
 
-  // Fulfillment modal state
+  // Fulfillment & Purchase Maintainer modal state
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
   const [orderStatus, setOrderStatus] = useState<OrderStatus>('SHIPPED');
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [shipStreet, setShipStreet] = useState('');
+  const [shipCity, setShipCity] = useState('');
+  const [shipState, setShipState] = useState('');
+  const [shipPostal, setShipPostal] = useState('');
   const [carrier, setCarrier] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
   const [trackingUrl, setTrackingUrl] = useState('');
   const [dispatchNotes, setDispatchNotes] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
+  const [releaseProductOnCancel, setReleaseProductOnCancel] = useState(true);
   const [savingOrder, setSavingOrder] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [orderActionError, setOrderActionError] = useState<string | null>(null);
 
   // Logistics & shipping rates state
   const [config, setConfig] = useState<LogisticsSettings>(logisticsSettings);
@@ -235,6 +249,7 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
       SHIPPED: 0,
       DELIVERED: 0,
       PENDING_PAYMENT: 0,
+      CANCELLED: 0,
     };
     for (const o of orders) {
       c[o.status] = (c[o.status] || 0) + 1;
@@ -260,27 +275,161 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
   const openFulfillmentModal = (order: Order) => {
     setEditingOrder(order);
     setOrderStatus(order.status === 'PAID' ? 'SHIPPED' : order.status);
+    setBuyerName(order.buyerName || '');
+    setBuyerEmail(order.buyerEmail || '');
+    setShipStreet(order.shippingAddress?.street || '');
+    setShipCity(order.shippingAddress?.city || '');
+    setShipState(order.shippingAddress?.state || '');
+    setShipPostal(order.shippingAddress?.postalCode || '');
     setCarrier(order.carrier || config.couriers[0] || 'Chilexpress');
     setTrackingNumber(order.trackingNumber || '');
     setTrackingUrl(order.trackingUrl || '');
     setDispatchNotes(order.dispatchNotes || '');
+    setCancelReason(order.cancelReason || '');
+    setReleaseProductOnCancel(order.stockReserved !== false);
+    setOrderActionError(null);
   };
 
   const handleSaveOrderFulfillment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOrder) return;
     setSavingOrder(true);
+    setOrderActionError(null);
     try {
-      await updateOrderLogistics(editingOrder.id, {
+      const res = await updateOrderLogistics(editingOrder.id, {
         status: orderStatus,
+        buyerName,
+        buyerEmail,
+        shippingAddress: {
+          ...editingOrder.shippingAddress,
+          fullName: buyerName.trim() || editingOrder.shippingAddress.fullName,
+          street: shipStreet.trim(),
+          city: shipCity.trim(),
+          state: shipState.trim(),
+          postalCode: shipPostal.trim(),
+        },
         carrier,
         trackingNumber,
         trackingUrl,
         dispatchNotes,
+        cancelReason,
+        releaseProductOnCancel,
       });
+      setSweepMsg(
+        res.released
+          ? `Compra #${editingOrder.id.slice(0, 10)} actualizada a Cancelada y producto liberado${
+              typeof res.restoredStock === 'number'
+                ? ` (stock restaurado a ${res.restoredStock})`
+                : ''
+            }.`
+          : `Compra #${editingOrder.id.slice(0, 10)} actualizada correctamente.`
+      );
       setEditingOrder(null);
+    } catch (err) {
+      setOrderActionError(
+        err instanceof Error ? err.message : 'No se pudo actualizar la compra.'
+      );
     } finally {
       setSavingOrder(false);
+    }
+  };
+
+  const handleCancelAndRelease = async (order: Order) => {
+    const title = getLocalizedText(order.listingTitle, locale);
+    const ok = window.confirm(
+      `¿Cancelar la compra #${order.id.slice(0, 10)} (${title} ×${order.quantity}) y liberar el producto inmediatamente para que vuelva a estar disponible en la tienda?`
+    );
+    if (!ok) return;
+
+    setBusyOrderId(order.id);
+    setOrderActionError(null);
+    setSweepMsg(null);
+    try {
+      const res = await cancelOrderAndReleaseStockAtomic(
+        order.id,
+        'Compra no completada — producto liberado por administrador'
+      );
+      setSweepMsg(
+        res.released
+          ? `✓ Compra #${order.id.slice(0, 10)} cancelada y producto liberado${
+              typeof res.restoredStock === 'number'
+                ? ` (stock restaurado a ${res.restoredStock}, estado ACTIVO)`
+                : ' (estado ACTIVO)'
+            }.`
+          : `✓ Compra #${order.id.slice(0, 10)} marcada como cancelada.`
+      );
+    } catch (err) {
+      setOrderActionError(
+        err instanceof Error ? err.message : 'No se pudo cancelar y liberar el producto.'
+      );
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleMarkPaidManual = async (order: Order) => {
+    const ok = window.confirm(
+      `¿Marcar la compra #${order.id.slice(0, 10)} como PAGADA manualmente?`
+    );
+    if (!ok) return;
+
+    setBusyOrderId(order.id);
+    setOrderActionError(null);
+    setSweepMsg(null);
+    try {
+      await updateOrderLogistics(order.id, {
+        status: 'PAID',
+        carrier: order.carrier,
+        trackingNumber: order.trackingNumber,
+        trackingUrl: order.trackingUrl,
+        dispatchNotes:
+          order.dispatchNotes || 'Pago confirmado manualmente por administrador.',
+      });
+      setSweepMsg(`✓ Compra #${order.id.slice(0, 10)} marcada como Pagada.`);
+    } catch (err) {
+      setOrderActionError(
+        err instanceof Error ? err.message : 'No se pudo marcar como pagada.'
+      );
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (order: Order) => {
+    const title = getLocalizedText(order.listingTitle, locale);
+    const willRelease =
+      order.status !== 'DELIVERED' &&
+      order.status !== 'SHIPPED' &&
+      order.stockReserved !== false;
+    const ok = window.confirm(
+      `¿Eliminar definitivamente el registro de compra #${order.id.slice(0, 10)} (${title})?${
+        willRelease
+          ? '\n\nTambién se liberará el stock reservado del producto automáticamente.'
+          : ''
+      }`
+    );
+    if (!ok) return;
+
+    setBusyOrderId(order.id);
+    setOrderActionError(null);
+    setSweepMsg(null);
+    try {
+      const res = await deleteOrderAtomic(order.id, willRelease);
+      setSweepMsg(
+        res.released
+          ? `✓ Compra #${order.id.slice(0, 10)} eliminada y producto liberado${
+              typeof res.restoredStock === 'number'
+                ? ` (stock restaurado a ${res.restoredStock})`
+                : ''
+            }.`
+          : `✓ Registro de compra #${order.id.slice(0, 10)} eliminado.`
+      );
+    } catch (err) {
+      setOrderActionError(
+        err instanceof Error ? err.message : 'No se pudo eliminar la compra.'
+      );
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
@@ -397,7 +546,7 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
           }`}
         >
           <Package className="h-4 w-4" />
-          Gestión de Pedidos y Despachos ({orders.length})
+          Mantenedor de Compras y Despachos ({orders.length})
         </button>
         <button
           type="button"
@@ -427,32 +576,32 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
 
       {subTab === 'orders' ? (
         <div className="space-y-5">
-          {/* Pipeline KPIs */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-vault-border bg-vault-card p-4">
-              <p className="text-[11px] uppercase text-slate-400">Por Preparar</p>
-              <p className="mt-1 text-2xl font-extrabold text-amber-400">
-                {counts.PAID}
-              </p>
-            </div>
-            <div className="rounded-xl border border-vault-border bg-vault-card p-4">
-              <p className="text-[11px] uppercase text-slate-400">Preparando</p>
-              <p className="mt-1 text-2xl font-extrabold text-sky-400">
-                {counts.PREPARING}
-              </p>
-            </div>
-            <div className="rounded-xl border border-vault-border bg-vault-card p-4">
-              <p className="text-[11px] uppercase text-slate-400">Enviados</p>
-              <p className="mt-1 text-2xl font-extrabold text-indigo-400">
-                {counts.SHIPPED}
-              </p>
-            </div>
-            <div className="rounded-xl border border-vault-border bg-vault-card p-4">
-              <p className="text-[11px] uppercase text-slate-400">Entregados</p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-400">
-                {counts.DELIVERED}
-              </p>
-            </div>
+          {/* Pipeline KPIs (clickable quick filters) */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {(
+              [
+                ['PENDING_PAYMENT', 'Pend. Pago', counts.PENDING_PAYMENT, 'text-orange-400'],
+                ['PAID', 'Por Preparar', counts.PAID, 'text-amber-400'],
+                ['PREPARING', 'Preparando', counts.PREPARING, 'text-sky-400'],
+                ['SHIPPED', 'Enviados', counts.SHIPPED, 'text-indigo-400'],
+                ['DELIVERED', 'Entregados', counts.DELIVERED, 'text-emerald-400'],
+                ['CANCELLED', 'Cancelados', counts.CANCELLED, 'text-rose-400'],
+              ] as [OrderStatus, string, number, string][]
+            ).map(([st, label, val, color]) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(statusFilter === st ? 'ALL' : st)}
+                className={`rounded-xl border p-4 text-left transition ${
+                  statusFilter === st
+                    ? 'border-red-500 bg-red-500/10'
+                    : 'border-vault-border bg-vault-card hover:border-slate-500'
+                }`}
+              >
+                <p className="text-[11px] uppercase text-slate-400">{label}</p>
+                <p className={`mt-1 text-2xl font-extrabold ${color}`}>{val}</p>
+              </button>
+            ))}
           </div>
 
           {/* Search & Status Filter */}
@@ -499,6 +648,11 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
           {sweepMsg && (
             <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-300">
               {sweepMsg}
+            </p>
+          )}
+          {orderActionError && (
+            <p className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-200">
+              {orderActionError}
             </p>
           )}
 
@@ -614,10 +768,50 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="mr-2 text-lg font-extrabold text-emerald-400">
                       {formatPrice(order.totalAmount, locale)}
                     </span>
+
+                    {order.status === 'PENDING_PAYMENT' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyOrderId === order.id}
+                          onClick={() => handleCancelAndRelease(order)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+                        >
+                          {busyOrderId === order.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          )}
+                          Cancelar y Liberar Producto
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyOrderId === order.id}
+                          onClick={() => handleMarkPaidManual(order)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Marcar Pagada
+                        </button>
+                      </>
+                    )}
+
+                    {order.status === 'CANCELLED' && order.stockReserved !== false && (
+                      <button
+                        type="button"
+                        disabled={busyOrderId === order.id}
+                        onClick={() => handleCancelAndRelease(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/25 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Liberar Producto
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => handlePrintLabel(order)}
@@ -629,10 +823,20 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                     <button
                       type="button"
                       onClick={() => openFulfillmentModal(order)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-500"
                     >
-                      <Truck className="h-4 w-4" />
-                      Gestionar Despacho
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Editar / Despacho
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyOrderId === order.id}
+                      onClick={() => handleDeleteOrder(order)}
+                      title="Eliminar registro de compra"
+                      aria-label="Eliminar registro de compra"
+                      className="inline-flex items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/10 p-2 text-rose-400 hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -948,14 +1152,19 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
         </form>
       )}
 
-      {/* Order Fulfillment Modal */}
+      {/* Purchase Maintainer & Fulfillment Modal */}
       {editingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-vault-border bg-vault-surface p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm">
+          <div className="my-6 w-full max-w-lg rounded-2xl border border-vault-border bg-vault-surface p-6">
             <div className="flex items-center justify-between border-b border-vault-border pb-3">
-              <h3 className="text-base font-bold text-white">
-                Gestionar Despacho #{editingOrder.id.slice(0, 10)}
-              </h3>
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Mantenedor de Compra #{editingOrder.id.slice(0, 10)}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {getLocalizedText(editingOrder.listingTitle, locale)} (×{editingOrder.quantity})
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setEditingOrder(null)}
@@ -967,7 +1176,7 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
             <form onSubmit={handleSaveOrderFulfillment} className="mt-4 space-y-3.5">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Estado del Pedido
+                  Estado de la Compra
                 </label>
                 <select
                   value={orderStatus}
@@ -982,34 +1191,131 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                 </select>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Courier / Transporte
-                </label>
-                <select
-                  value={carrier}
-                  onChange={(e) => setCarrier(e.target.value)}
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm text-white"
-                >
-                  {config.couriers.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
+              {orderStatus === 'CANCELLED' && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 space-y-2.5">
+                  {editingOrder.stockReserved !== false && (
+                    <label className="flex items-start gap-2 text-xs font-semibold text-amber-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={releaseProductOnCancel}
+                        onChange={(e) => setReleaseProductOnCancel(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded accent-amber-500"
+                      />
+                      <span>
+                        Liberar producto automáticamente (restaurar +{editingOrder.quantity} en stock y reactivar publicación en la tienda)
+                      </span>
+                    </label>
+                  )}
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-300">
+                      Motivo de Cancelación
+                    </label>
+                    <input
+                      type="text"
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder="Ej. Pago no completado / solicitud del cliente"
+                      className="w-full rounded-lg border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    Nombre Comprador
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={buyerName}
+                    onChange={(e) => setBuyerName(e.target.value)}
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    Email Comprador
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={buyerEmail}
+                    onChange={(e) => setBuyerEmail(e.target.value)}
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Número de Seguimiento (Tracking)
-                </label>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    Dirección de Despacho
+                  </label>
+                  <input
+                    type="text"
+                    value={shipStreet}
+                    onChange={(e) => setShipStreet(e.target.value)}
+                    placeholder="Calle y número"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  />
+                </div>
                 <input
                   type="text"
-                  value={trackingNumber}
-                  onChange={(e) => setTrackingNumber(e.target.value)}
-                  placeholder="ej. 990123456789"
-                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 font-mono text-sm text-white"
+                  value={shipCity}
+                  onChange={(e) => setShipCity(e.target.value)}
+                  placeholder="Comuna / Ciudad"
+                  className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
                 />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={shipState}
+                    onChange={(e) => setShipState(e.target.value)}
+                    placeholder="Región"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={shipPostal}
+                    onChange={(e) => setShipPostal(e.target.value)}
+                    placeholder="Cód. Postal"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    Courier / Transporte
+                  </label>
+                  <select
+                    value={carrier}
+                    onChange={(e) => setCarrier(e.target.value)}
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-xs text-white"
+                  >
+                    {config.couriers.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                    Número de Seguimiento
+                  </label>
+                  <input
+                    type="text"
+                    value={trackingNumber}
+                    onChange={(e) => setTrackingNumber(e.target.value)}
+                    placeholder="ej. 990123456789"
+                    className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 font-mono text-xs text-white"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1027,7 +1333,7 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Notas de Despacho
+                  Notas de Despacho / Administración
                 </label>
                 <textarea
                   rows={2}
@@ -1044,14 +1350,14 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                   onClick={() => setEditingOrder(null)}
                   className="rounded-xl border border-vault-border px-4 py-2 text-sm text-slate-300"
                 >
-                  Cancelar
+                  Cerrar
                 </button>
                 <button
                   type="submit"
                   disabled={savingOrder}
                   className="rounded-xl bg-emerald-500 px-5 py-2 text-sm font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
                 >
-                  {savingOrder ? 'Guardando...' : 'Guardar Despacho'}
+                  {savingOrder ? 'Guardando...' : 'Guardar Cambios'}
                 </button>
               </div>
             </form>

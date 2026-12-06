@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   orderBy,
@@ -248,12 +249,13 @@ export async function cancelExpiredPendingOrderAtomic(orderId: string): Promise<
 
     tx.update(orderRef, {
       status: 'CANCELLED',
+      stockReserved: false,
       cancelReason: 'Pago no completado en 15 minutos',
       dispatchNotes: 'Cancelada automáticamente: pago no completado en 15 minutos.',
       updatedAt: now,
     });
 
-    if (listingSnap.exists() && order.stockReserved) {
+    if (listingSnap.exists() && order.stockReserved !== false) {
       const listing = listingSnap.data() as Omit<Listing, 'id'>;
       if (order.orderType === 'BUY_NOW') {
         const restoredStock = (listing.stock ?? 0) + (order.quantity || 1);
@@ -275,25 +277,213 @@ export async function cancelExpiredPendingOrderAtomic(orderId: string): Promise<
   });
 }
 
+/**
+ * Atomically cancels an order immediately (admin action) and releases the
+ * associated product back to the catalog (restores stock + sets ACTIVE for BUY_NOW,
+ * or resets auctionOrderCreated for AUCTION_WIN).
+ */
+export async function cancelOrderAndReleaseStockAtomic(
+  orderId: string,
+  reason = 'Compra cancelada manualmente por administrador'
+): Promise<{ released: boolean; restoredStock?: number }> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+
+  const firestore = db;
+  const orderRef = doc(firestore, 'orders', orderId);
+
+  return runTransaction(firestore, async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists()) {
+      throw new Error('ORDER_NOT_FOUND');
+    }
+
+    const order = orderSnap.data() as Omit<Order, 'id'>;
+    const now = Date.now();
+    const shouldRelease = order.stockReserved !== false;
+    let restoredStock: number | undefined;
+
+    if (shouldRelease && order.listingId) {
+      const listingRef = doc(firestore, 'listings', order.listingId);
+      const listingSnap = await tx.get(listingRef);
+      if (listingSnap.exists()) {
+        const listing = listingSnap.data() as Omit<Listing, 'id'>;
+        if (order.orderType === 'BUY_NOW') {
+          restoredStock = (listing.stock ?? 0) + (order.quantity || 1);
+          tx.update(listingRef, {
+            stock: restoredStock,
+            status: 'ACTIVE',
+            updatedAt: now,
+          });
+        } else if (order.orderType === 'AUCTION_WIN') {
+          tx.update(listingRef, {
+            status: 'ACTIVE',
+            auctionOrderCreated: false,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+
+    tx.update(orderRef, {
+      status: 'CANCELLED',
+      stockReserved: false,
+      cancelReason: reason.trim() || 'Compra cancelada manualmente por administrador',
+      updatedAt: now,
+    });
+
+    return { released: shouldRelease, restoredStock };
+  });
+}
+
+/**
+ * Deletes an order record. If the order still holds reserved stock (e.g. PENDING_PAYMENT),
+ * optionally releases the product back to ACTIVE with restored stock atomically first.
+ */
+export async function deleteOrderAtomic(
+  orderId: string,
+  releaseProductFirst = true
+): Promise<{ released: boolean; restoredStock?: number }> {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+
+  const firestore = db;
+  const orderRef = doc(firestore, 'orders', orderId);
+
+  if (!releaseProductFirst) {
+    await deleteDoc(orderRef);
+    return { released: false };
+  }
+
+  return runTransaction(firestore, async (tx) => {
+    const orderSnap = await tx.get(orderRef);
+    if (!orderSnap.exists()) {
+      return { released: false };
+    }
+
+    const order = orderSnap.data() as Omit<Order, 'id'>;
+    const now = Date.now();
+    const shouldRelease =
+      order.status !== 'DELIVERED' &&
+      order.status !== 'SHIPPED' &&
+      order.stockReserved !== false;
+    let restoredStock: number | undefined;
+
+    if (shouldRelease && order.listingId) {
+      const listingRef = doc(firestore, 'listings', order.listingId);
+      const listingSnap = await tx.get(listingRef);
+      if (listingSnap.exists()) {
+        const listing = listingSnap.data() as Omit<Listing, 'id'>;
+        if (order.orderType === 'BUY_NOW') {
+          restoredStock = (listing.stock ?? 0) + (order.quantity || 1);
+          tx.update(listingRef, {
+            stock: restoredStock,
+            status: 'ACTIVE',
+            updatedAt: now,
+          });
+        } else if (order.orderType === 'AUCTION_WIN') {
+          tx.update(listingRef, {
+            status: 'ACTIVE',
+            auctionOrderCreated: false,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+
+    tx.delete(orderRef);
+    return { released: shouldRelease, restoredStock };
+  });
+}
+
 export async function updateOrderLogistics(
   orderId: string,
   updates: {
     status: OrderStatus;
+    buyerName?: string;
+    buyerEmail?: string;
+    shippingAddress?: ShippingAddress;
     carrier?: string | null;
     trackingNumber?: string | null;
     trackingUrl?: string | null;
     dispatchNotes?: string | null;
+    cancelReason?: string | null;
+    releaseProductOnCancel?: boolean;
   }
-): Promise<void> {
+): Promise<{ released: boolean; restoredStock?: number }> {
   if (!isFirebaseConfigured || !db) {
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
-  await updateDoc(doc(db, 'orders', orderId), {
+
+  const firestore = db;
+  const orderRef = doc(firestore, 'orders', orderId);
+  const now = Date.now();
+
+  if (updates.status === 'CANCELLED' && updates.releaseProductOnCancel) {
+    return runTransaction(firestore, async (tx) => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists()) throw new Error('ORDER_NOT_FOUND');
+      const order = orderSnap.data() as Omit<Order, 'id'>;
+
+      const shouldRelease = order.stockReserved !== false;
+      let restoredStock: number | undefined;
+
+      if (shouldRelease && order.listingId) {
+        const listingRef = doc(firestore, 'listings', order.listingId);
+        const listingSnap = await tx.get(listingRef);
+        if (listingSnap.exists()) {
+          const listing = listingSnap.data() as Omit<Listing, 'id'>;
+          if (order.orderType === 'BUY_NOW') {
+            restoredStock = (listing.stock ?? 0) + (order.quantity || 1);
+            tx.update(listingRef, {
+              stock: restoredStock,
+              status: 'ACTIVE',
+              updatedAt: now,
+            });
+          } else if (order.orderType === 'AUCTION_WIN') {
+            tx.update(listingRef, {
+              status: 'ACTIVE',
+              auctionOrderCreated: false,
+              updatedAt: now,
+            });
+          }
+        }
+      }
+
+      const payload: Record<string, unknown> = {
+        status: updates.status,
+        stockReserved: false,
+        carrier: updates.carrier?.trim() || null,
+        trackingNumber: updates.trackingNumber?.trim() || null,
+        trackingUrl: updates.trackingUrl?.trim() || null,
+        dispatchNotes: updates.dispatchNotes?.trim() || null,
+        cancelReason: updates.cancelReason?.trim() || order.cancelReason || 'Compra cancelada por administrador',
+        updatedAt: now,
+      };
+      if (updates.buyerName?.trim()) payload.buyerName = updates.buyerName.trim();
+      if (updates.buyerEmail?.trim()) payload.buyerEmail = updates.buyerEmail.trim();
+      if (updates.shippingAddress) payload.shippingAddress = updates.shippingAddress;
+
+      tx.update(orderRef, payload);
+      return { released: shouldRelease, restoredStock };
+    });
+  }
+
+  const payload: Record<string, unknown> = {
     status: updates.status,
     carrier: updates.carrier?.trim() || null,
     trackingNumber: updates.trackingNumber?.trim() || null,
     trackingUrl: updates.trackingUrl?.trim() || null,
     dispatchNotes: updates.dispatchNotes?.trim() || null,
-    updatedAt: Date.now(),
-  });
+    cancelReason: updates.status === 'CANCELLED' ? updates.cancelReason?.trim() || null : null,
+    updatedAt: now,
+  };
+  if (updates.buyerName?.trim()) payload.buyerName = updates.buyerName.trim();
+  if (updates.buyerEmail?.trim()) payload.buyerEmail = updates.buyerEmail.trim();
+  if (updates.shippingAddress) payload.shippingAddress = updates.shippingAddress;
+
+  await updateDoc(orderRef, payload);
+  return { released: false };
 }

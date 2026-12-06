@@ -57,7 +57,26 @@ gcloud services enable \
   firebase.googleapis.com \
   storage.googleapis.com \
   identitytoolkit.googleapis.com \
+  iam.googleapis.com \
   --project="${PROJECT_ID}"
+
+echo "==> [3b/5] Creating dedicated least-privilege Cloud Run Service Account..."
+RUN_SA_NAME="${SERVICE_NAME:-maso-games-marketplace}-sa"
+RUN_SA_EMAIL="${RUN_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Service account '${RUN_SA_EMAIL}' already exists."
+else
+  gcloud iam service-accounts create "${RUN_SA_NAME}" \
+    --display-name="Maso games Cloud Run Runtime SA (Least Privilege)" \
+    --project="${PROJECT_ID}"
+fi
+
+# Grant ONLY roles/datastore.user (Firestore read/write for MercadoPago webhook — NO Editor/Admin roles)
+gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+  --member="serviceAccount:${RUN_SA_EMAIL}" \
+  --role="roles/datastore.user" \
+  --condition=None >/dev/null
+echo "    ✅ Bound ONLY 'roles/datastore.user' to ${RUN_SA_EMAIL} (least privilege)."
 
 echo "==> [4/5] Ensuring Firestore (Native Mode) database exists in ${REGION}..."
 if gcloud firestore databases describe --database="(default)" --project="${PROJECT_ID}" >/dev/null 2>&1; then

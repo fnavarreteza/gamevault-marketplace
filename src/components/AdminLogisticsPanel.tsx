@@ -576,16 +576,17 @@ export function AdminLogisticsPanel({ orders, locale }: AdminLogisticsPanelProps
                           {order.carrier}:{' '}
                           <span className="font-mono">{order.trackingNumber}</span>
                         </span>
-                        {order.trackingUrl && (
-                          <a
-                            href={order.trackingUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 underline"
-                          >
-                            Rastrear <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
+                        {order.trackingUrl &&
+                          /^https?:\/\//i.test(order.trackingUrl) && (
+                            <a
+                              href={order.trackingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 underline"
+                            >
+                              Rastrear <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                       </div>
                     )}
                     {order.status === 'PENDING_PAYMENT' && (

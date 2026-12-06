@@ -83,6 +83,8 @@ export async function POST(request: Request) {
     const payment = (await mpRes.json()) as {
       id: number | string;
       status: string;
+      currency_id?: string;
+      transaction_amount?: number;
       external_reference?: string;
       metadata?: {
         listing_id?: string;
@@ -123,6 +125,20 @@ export async function POST(request: Request) {
     const qty = fsNum(of.quantity) || Number(payment.metadata?.quantity) || 1;
 
     if (payment.status === 'approved') {
+      const expectedTotal = Math.round(fsNum(of.totalAmount));
+      const paidAmount = Math.round(Number(payment.transaction_amount ?? 0));
+      const paidCurrency = (payment.currency_id || '').toUpperCase();
+
+      if (
+        expectedTotal > 0 &&
+        (paidCurrency !== 'CLP' || paidAmount < expectedTotal - 1)
+      ) {
+        console.error(
+          `MercadoPago amount/currency mismatch for order ${orderId}: expected ${expectedTotal} CLP, got ${paidAmount} ${paidCurrency}`
+        );
+        return NextResponse.json({ received: true, rejected: 'amount_mismatch' });
+      }
+
       if (prevStatus !== 'PAID') {
         // Mark order PAID
         await fetch(

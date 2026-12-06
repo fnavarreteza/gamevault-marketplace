@@ -78,6 +78,13 @@ if gcloud run services describe "${SERVICE_NAME}" --region="${REGION}" --project
     warn "Cloud Run ingress is '${INGRESS:-all}' — run ./deploy/07-setup-lb-cloud-armor.sh to enforce Cloud Armor"
   fi
 
+  RUN_SA="$(gcloud run services describe "${SERVICE_NAME}" --region="${REGION}" --project="${PROJECT_ID}" --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)"
+  if [[ -n "${RUN_SA}" && "${RUN_SA}" != *"-compute@developer.gserviceaccount.com" ]]; then
+    ok "Cloud Run uses dedicated least-privilege Service Account: ${RUN_SA}"
+  else
+    warn "Cloud Run is using default Compute SA (Editor). Re-run ./deploy/01-setup-gcp.sh && ./deploy/04-build-and-deploy.sh to switch to least-privilege SA."
+  fi
+
   if echo "${ENV_KEYS}" | grep -q "GEMINI_API_KEY"; then
     ok "GEMINI_API_KEY configured on Cloud Run (Mobile Scanner + PriceCharting active)"
   else

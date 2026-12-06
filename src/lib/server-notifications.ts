@@ -23,6 +23,15 @@ function formatClp(amount: number): string {
   return `$${Math.round(amount).toLocaleString('es-CL')} CLP`;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export async function sendPurchaseNotificationEmails(params: {
   recipients: string[];
   payload: PurchaseNotificationPayload;
@@ -42,6 +51,18 @@ export async function sendPurchaseNotificationEmails(params: {
   }
 
   const { payload } = params;
+  const safeOrderId = escapeHtml(payload.orderId);
+  const safeItemTitle = escapeHtml(payload.itemTitle);
+  const safeBuyerName = escapeHtml(payload.buyerName);
+  const safeBuyerEmail = escapeHtml(payload.buyerEmail);
+  const safeShippingMethod = payload.shippingMethodName
+    ? escapeHtml(payload.shippingMethodName)
+    : '';
+  const safeAddress = payload.shippingAddressText
+    ? escapeHtml(payload.shippingAddressText)
+    : '';
+  const safeMpId = payload.mpPaymentId ? escapeHtml(payload.mpPaymentId) : '';
+
   const subject = `🎮 Nueva compra completada #${payload.orderId.slice(0, 10)} — ${formatClp(payload.totalAmountClp)}`;
 
   const html = `
@@ -51,18 +72,18 @@ export async function sendPurchaseNotificationEmails(params: {
           <span style="color: #dc2626;">Maso</span> games — Compra Completada
         </h2>
         <p style="margin: 6px 0 0; font-size: 13px; color: #cbd5e1;">
-          Orden #${payload.orderId}
+          Orden #${safeOrderId}
         </p>
       </div>
       <div style="border: 1px solid #e2e8f0; border-top: none; padding: 20px; border-radius: 0 0 10px 10px;">
         <p style="margin-top: 0;">Se ha confirmado un nuevo pago aprobado mediante <strong>MercadoPago</strong>:</p>
         <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-          <tr><td style="padding: 6px 0; color: #64748b;">Artículo:</td><td style="padding: 6px 0; font-weight: bold;">${payload.itemTitle} (×${payload.quantity})</td></tr>
+          <tr><td style="padding: 6px 0; color: #64748b;">Artículo:</td><td style="padding: 6px 0; font-weight: bold;">${safeItemTitle} (×${payload.quantity})</td></tr>
           <tr><td style="padding: 6px 0; color: #64748b;">Total Pagado:</td><td style="padding: 6px 0; font-weight: bold; color: #059669;">${formatClp(payload.totalAmountClp)}</td></tr>
-          <tr><td style="padding: 6px 0; color: #64748b;">Comprador:</td><td style="padding: 6px 0;">${payload.buyerName} (${payload.buyerEmail})</td></tr>
-          ${payload.shippingMethodName ? `<tr><td style="padding: 6px 0; color: #64748b;">Envío:</td><td style="padding: 6px 0;">${payload.shippingMethodName}</td></tr>` : ''}
-          ${payload.shippingAddressText ? `<tr><td style="padding: 6px 0; color: #64748b;">Dirección:</td><td style="padding: 6px 0;">${payload.shippingAddressText}</td></tr>` : ''}
-          ${payload.mpPaymentId ? `<tr><td style="padding: 6px 0; color: #64748b;">ID MercadoPago:</td><td style="padding: 6px 0; font-family: monospace;">${payload.mpPaymentId}</td></tr>` : ''}
+          <tr><td style="padding: 6px 0; color: #64748b;">Comprador:</td><td style="padding: 6px 0;">${safeBuyerName} (${safeBuyerEmail})</td></tr>
+          ${safeShippingMethod ? `<tr><td style="padding: 6px 0; color: #64748b;">Envío:</td><td style="padding: 6px 0;">${safeShippingMethod}</td></tr>` : ''}
+          ${safeAddress ? `<tr><td style="padding: 6px 0; color: #64748b;">Dirección:</td><td style="padding: 6px 0;">${safeAddress}</td></tr>` : ''}
+          ${safeMpId ? `<tr><td style="padding: 6px 0; color: #64748b;">ID MercadoPago:</td><td style="padding: 6px 0; font-family: monospace;">${safeMpId}</td></tr>` : ''}
         </table>
         <p style="margin-top: 18px; font-size: 12px; color: #64748b;">
           Ingresa al módulo <strong>Logística y Pedidos</strong> en el panel de administración para preparar el despacho e imprimir la etiqueta.

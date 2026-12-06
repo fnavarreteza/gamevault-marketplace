@@ -69,6 +69,16 @@ if [[ ${#ENV_PAIRS[@]} -gt 0 ]]; then
   RUNTIME_ENV_ARGS=(--set-env-vars "${JOINED_ENV}")
 fi
 
+RUN_SA_NAME="${SERVICE_NAME}-sa"
+RUN_SA_EMAIL="${RUN_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+SA_ARG=()
+if gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  SA_ARG=(--service-account="${RUN_SA_EMAIL}")
+  echo "    Using dedicated least-privilege Service Account: ${RUN_SA_EMAIL}"
+else
+  echo "    ⚠️  Least-privilege SA '${RUN_SA_EMAIL}' not found yet. Run ./deploy/01-setup-gcp.sh to create it."
+fi
+
 gcloud run deploy "${SERVICE_NAME}" \
   --project="${PROJECT_ID}" \
   --image="${IMAGE_URI}" \
@@ -84,6 +94,7 @@ gcloud run deploy "${SERVICE_NAME}" \
   --max-instances=3 \
   --concurrency=80 \
   --timeout=60 \
+  "${SA_ARG[@]}" \
   "${RUNTIME_ENV_ARGS[@]}"
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(status.url)')"

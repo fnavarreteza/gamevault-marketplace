@@ -3,10 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  Coins,
   Edit3,
   FolderPlus,
   Loader2,
+  Palette,
   Save,
   Trash2,
 } from 'lucide-react';
@@ -16,29 +16,21 @@ import {
   saveCategory,
   updateStoreSettings,
 } from '@/lib/services/store-config';
-import { Category, CurrencyCode, Locale, ThemeMode } from '@/types/marketplace';
+import { Category, Locale, ThemeMode } from '@/types/marketplace';
 
-export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
-  const isEs = locale === 'es';
-  const { categories, settings, setCurrency, setTheme } = useStoreConfig();
+export function AdminCategoriesSettingsPanel({ locale: _locale }: { locale: Locale }) {
+  const { categories, settings, setTheme } = useStoreConfig();
 
-  // Currency & theme settings state
-  const [defaultCurrency, setDefaultCurrency] = useState<CurrencyCode>(
-    settings.defaultCurrency
-  );
+  // Theme settings state (currency is always native CLP)
   const [defaultTheme, setDefaultTheme] = useState<ThemeMode>(
     settings.defaultTheme ?? 'dark'
-  );
-  const [usdToClpRate, setUsdToClpRate] = useState<string>(
-    String(settings.usdToClpRate)
   );
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
 
-  // Category create/edit form state
+  // Category create/edit form state (Spanish-only)
   const [editingId, setEditingId] = useState<string | null>(null);
   const [catId, setCatId] = useState('');
-  const [nameEn, setNameEn] = useState('');
   const [nameEs, setNameEs] = useState('');
   const [order, setOrder] = useState('10');
   const [active, setActive] = useState(true);
@@ -47,35 +39,26 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setDefaultCurrency(settings.defaultCurrency);
     setDefaultTheme(settings.defaultTheme ?? 'dark');
-    setUsdToClpRate(String(settings.usdToClpRate));
   }, [settings]);
 
-  const handleSaveCurrency = async (e: React.FormEvent) => {
+  const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
     setSettingsSaved(false);
     setError(null);
     try {
-      const rate = Math.max(1, Number(usdToClpRate) || 950);
       await updateStoreSettings({
-        defaultCurrency,
-        usdToClpRate: rate,
+        defaultCurrency: 'CLP',
         defaultTheme,
       });
-      setCurrency(defaultCurrency);
       setTheme(defaultTheme);
       setSettingsSaved(true);
     } catch (err) {
       setError(
         err instanceof Error && err.message === 'FIREBASE_NOT_CONFIGURED'
-          ? isEs
-            ? 'Configura Firebase en .env.local para guardar cambios.'
-            : 'Configure Firebase in .env.local to save changes.'
-          : isEs
-          ? 'Error al guardar la configuración de moneda.'
-          : 'Failed to save currency settings.'
+          ? 'Configura Firebase en .env.local para guardar cambios.'
+          : 'Error al guardar los ajustes de la tienda.'
       );
     } finally {
       setSavingSettings(false);
@@ -85,8 +68,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
   const startEditCategory = (cat: Category) => {
     setEditingId(cat.id);
     setCatId(cat.id);
-    setNameEn(cat.name.en);
-    setNameEs(cat.name.es);
+    setNameEs(cat.name.es || cat.name.en);
     setOrder(String(cat.order));
     setActive(cat.active);
     setCatFeedback(null);
@@ -96,7 +78,6 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
   const resetCategoryForm = () => {
     setEditingId(null);
     setCatId('');
-    setNameEn('');
     setNameEs('');
     setOrder(String(categories.length + 1));
     setActive(true);
@@ -107,46 +88,35 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
     setError(null);
     setCatFeedback(null);
 
-    if (!nameEn.trim() && !nameEs.trim()) {
-      setError(
-        isEs
-          ? 'Ingresa un nombre en inglés o español.'
-          : 'Enter a category name in English or Spanish.'
-      );
+    const cleanName = nameEs.trim();
+    if (!cleanName) {
+      setError('Ingresa un nombre para la categoría.');
       return;
     }
 
     const derivedId =
       editingId ||
       catId.trim() ||
-      (nameEn.trim() || nameEs.trim())
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, '_');
+      cleanName.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 
     setSavingCat(true);
     try {
       await saveCategory({
         id: derivedId,
         name: {
-          en: nameEn.trim() || nameEs.trim(),
-          es: nameEs.trim() || nameEn.trim(),
+          en: cleanName,
+          es: cleanName,
         },
         order: Math.max(1, Number(order) || 1),
         active,
       });
-      setCatFeedback(
-        isEs ? 'Categoría guardada correctamente.' : 'Category saved successfully.'
-      );
+      setCatFeedback('Categoría guardada correctamente.');
       resetCategoryForm();
     } catch (err) {
       setError(
         err instanceof Error && err.message === 'FIREBASE_NOT_CONFIGURED'
-          ? isEs
-            ? 'Configura Firebase en .env.local para guardar categorías.'
-            : 'Configure Firebase in .env.local to save categories.'
-          : isEs
-          ? 'Error al guardar la categoría.'
-          : 'Failed to save category.'
+          ? 'Configura Firebase en .env.local para guardar categorías.'
+          : 'Error al guardar la categoría.'
       );
     } finally {
       setSavingCat(false);
@@ -154,88 +124,45 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
   };
 
   const handleDeleteCategory = async (id: string) => {
-    const confirmMsg = isEs
-      ? `¿Eliminar la categoría "${id}"?`
-      : `Delete category "${id}"?`;
-    if (!window.confirm(confirmMsg)) return;
+    if (!window.confirm(`¿Eliminar la categoría "${id}"?`)) return;
     try {
       await deleteCategory(id);
     } catch {
-      setError(
-        isEs
-          ? 'No se pudo eliminar la categoría.'
-          : 'Could not delete category.'
-      );
+      setError('No se pudo eliminar la categoría.');
     }
   };
 
-  const previewRate = Math.max(1, Number(usdToClpRate) || 950);
-
   return (
     <div className="space-y-6">
-      {/* Currency Settings Card */}
+      {/* Store Appearance & CLP Info Card */}
       <div className="rounded-2xl border border-vault-border bg-vault-card p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Coins className="h-5 w-5 text-emerald-400" />
-          <h2 className="text-lg font-bold text-white">
-            {isEs
-              ? 'Moneda de la Tienda (USD / Pesos Chilenos CLP)'
-              : 'Store Currency (USD / Chilean Pesos CLP)'}
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Palette className="h-5 w-5 text-emerald-400" />
+            <h2 className="text-lg font-bold text-white">
+              Ajustes Generales de la Tienda
+            </h2>
+          </div>
+          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+            Moneda nativa: Peso Chileno ($ CLP)
+          </span>
         </div>
 
         <form
-          onSubmit={handleSaveCurrency}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-4 sm:items-end"
+          onSubmit={handleSaveSettings}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end"
         >
-          <div>
+          <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              {isEs ? 'Moneda Predeterminada' : 'Default Display Currency'}
-            </label>
-            <select
-              value={defaultCurrency}
-              onChange={(e) =>
-                setDefaultCurrency(e.target.value as CurrencyCode)
-              }
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
-            >
-              <option value="CLP">CLP — Peso Chileno ($ CLP)</option>
-              <option value="USD">USD — US Dollar ($)</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              {isEs
-                ? 'Tipo de Cambio (1 USD = ? CLP)'
-                : 'Exchange Rate (1 USD = ? CLP)'}
-            </label>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              required
-              value={usdToClpRate}
-              onChange={(e) => setUsdToClpRate(e.target.value)}
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 font-mono text-sm font-bold text-white focus:border-red-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              {isEs ? 'Tema Predeterminado' : 'Default Theme'}
+              Tema Predeterminado
             </label>
             <select
               value={defaultTheme}
               onChange={(e) => setDefaultTheme(e.target.value as ThemeMode)}
               className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2.5 text-sm font-semibold text-white focus:border-red-500 focus:outline-none"
             >
-              <option value="dark">
-                {isEs ? 'Oscuro (NES Retro)' : 'Dark (NES Retro)'}
-              </option>
-              <option value="light">
-                {isEs ? 'Claro (Colores Claros)' : 'Light Theme'}
-              </option>
+              <option value="dark">Oscuro (NES Retro)</option>
+              <option value="light">Claro (Colores Claros)</option>
             </select>
           </div>
 
@@ -249,24 +176,14 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
             ) : (
               <Save className="h-4 w-4" />
             )}
-            {isEs ? 'Guardar Ajustes' : 'Save Settings'}
+            Guardar Ajustes
           </button>
         </form>
-
-        <p className="text-xs text-slate-400">
-          {isEs ? 'Vista previa:' : 'Preview:'}{' '}
-          <span className="font-mono text-white">$50.00 USD</span> ={' '}
-          <span className="font-mono font-bold text-emerald-400">
-            ${(50 * previewRate).toLocaleString('es-CL')} CLP
-          </span>
-        </p>
 
         {settingsSaved && (
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
             <CheckCircle2 className="h-4 w-4" />
-            {isEs
-              ? 'Configuración de moneda guardada.'
-              : 'Currency settings saved.'}
+            Ajustes de la tienda guardados.
           </p>
         )}
       </div>
@@ -281,13 +198,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
           <div className="flex items-center justify-between">
             <h2 className="inline-flex items-center gap-2 text-base font-bold text-white">
               <FolderPlus className="h-5 w-5 text-red-400" />
-              {editingId
-                ? isEs
-                  ? 'Editar Categoría'
-                  : 'Edit Category'
-                : isEs
-                ? 'Nueva Categoría'
-                : 'New Category'}
+              {editingId ? 'Editar Categoría' : 'Nueva Categoría'}
             </h2>
             {editingId && (
               <button
@@ -295,30 +206,18 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
                 onClick={resetCategoryForm}
                 className="text-xs text-slate-400 hover:text-white"
               >
-                {isEs ? 'Cancelar' : 'Cancel'}
+                Cancelar
               </button>
             )}
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-300">
-              {isEs ? 'Nombre (Inglés)' : 'Name (English)'}
+              Nombre de la Categoría
             </label>
             <input
               type="text"
-              value={nameEn}
-              onChange={(e) => setNameEn(e.target.value)}
-              placeholder="e.g. Sega Genesis"
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
-              {isEs ? 'Nombre (Español)' : 'Name (Spanish)'}
-            </label>
-            <input
-              type="text"
+              required
               value={nameEs}
               onChange={(e) => setNameEs(e.target.value)}
               placeholder="ej. Sega Genesis"
@@ -342,7 +241,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-300">
-                {isEs ? 'Orden' : 'Sort Order'}
+                Orden
               </label>
               <input
                 type="number"
@@ -361,9 +260,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
               onChange={(e) => setActive(e.target.checked)}
               className="h-4 w-4 rounded border-vault-border accent-red-600"
             />
-            {isEs
-              ? 'Visible en los filtros de la tienda'
-              : 'Visible in storefront filters'}
+            Visible en los filtros de la tienda
           </label>
 
           {error && (
@@ -383,24 +280,17 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
             className="w-full rounded-xl bg-red-600 py-2.5 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60"
           >
             {savingCat
-              ? isEs
-                ? 'Guardando...'
-                : 'Saving...'
+              ? 'Guardando...'
               : editingId
-              ? isEs
-                ? 'Actualizar Categoría'
-                : 'Update Category'
-              : isEs
-              ? 'Crear Categoría'
-              : 'Create Category'}
+              ? 'Actualizar Categoría'
+              : 'Crear Categoría'}
           </button>
         </form>
 
         {/* Existing Categories List */}
         <div className="rounded-2xl border border-vault-border bg-vault-card p-6 space-y-3 lg:col-span-7">
           <h2 className="text-base font-bold text-white">
-            {isEs ? 'Categorías Existentes' : 'Existing Categories'} (
-            {categories.length})
+            Categorías Existentes ({categories.length})
           </h2>
 
           <div className="space-y-2">
@@ -415,14 +305,11 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
                       #{cat.order}
                     </span>
                     <span className="text-sm font-bold text-white">
-                      {cat.name.en}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      / {cat.name.es}
+                      {cat.name.es || cat.name.en}
                     </span>
                     {!cat.active && (
                       <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] text-slate-300">
-                        {isEs ? 'Oculta' : 'Hidden'}
+                        Oculta
                       </span>
                     )}
                   </div>
@@ -438,7 +325,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
                     className="inline-flex items-center gap-1 rounded-lg border border-vault-border bg-vault-bg px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:border-red-500"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
-                    {isEs ? 'Editar' : 'Edit'}
+                    Editar
                   </button>
                   <button
                     type="button"
@@ -446,7 +333,7 @@ export function AdminCategoriesSettingsPanel({ locale }: { locale: Locale }) {
                     className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-2.5 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/15"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    {isEs ? 'Eliminar' : 'Delete'}
+                    Eliminar
                   </button>
                 </div>
               </div>

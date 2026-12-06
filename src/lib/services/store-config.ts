@@ -69,12 +69,13 @@ export async function saveCategory(category: Category): Promise<void> {
   const cleanId = toCleanSlug(category.id || category.name.es || category.name.en, '_', true);
   if (!cleanId) throw new Error('INVALID_CATEGORY_ID');
 
+  const cleanName = (category.name.es || category.name.en || '').trim();
   await setDoc(
     doc(db, 'categories', cleanId),
     {
       name: {
-        en: category.name.en.trim(),
-        es: category.name.es.trim(),
+        en: cleanName,
+        es: cleanName,
       },
       order: Number(category.order) || 1,
       active: Boolean(category.active),
@@ -114,11 +115,7 @@ export function subscribeToStoreSettings(
       }
       const data = snap.data() as Partial<StoreSettings>;
       callback({
-        defaultCurrency: data.defaultCurrency === 'USD' ? 'USD' : 'CLP',
-        usdToClpRate:
-          typeof data.usdToClpRate === 'number' && data.usdToClpRate > 0
-            ? data.usdToClpRate
-            : DEFAULT_STORE_SETTINGS.usdToClpRate,
+        defaultCurrency: 'CLP',
         defaultTheme: data.defaultTheme === 'light' ? 'light' : 'dark',
       });
     },
@@ -131,8 +128,7 @@ export async function updateStoreSettings(settings: StoreSettings): Promise<void
     throw new Error('FIREBASE_NOT_CONFIGURED');
   }
   await setDoc(doc(db, 'settings', 'store'), {
-    defaultCurrency: settings.defaultCurrency,
-    usdToClpRate: Math.max(1, Number(settings.usdToClpRate) || 950),
+    defaultCurrency: 'CLP',
     defaultTheme: settings.defaultTheme === 'light' ? 'light' : 'dark',
   });
 }

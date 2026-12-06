@@ -1,6 +1,6 @@
 /**
  * Seed script for Maso Games Marketplace.
- * Populates Firestore with 6 bilingual sample listings (3 Direct Sales, 3 Live Auctions)
+ * Populates Firestore with 6 sample listings in Spanish (3 Direct Sales, 3 Live Auctions)
  * plus initial anonymized bid history for the auctions.
  *
  * Usage:
@@ -55,7 +55,7 @@ async function seed() {
   const listings = buildSampleListings(sellerId, now);
   const bidsByListing = buildSampleBids(now);
 
-  console.log(`Seeding ${listings.length} bilingual listings into project "${projectId}"...`);
+  console.log(`Seeding ${listings.length} sample listings into project "${projectId}"...`);
 
   const batch = db.batch();
 

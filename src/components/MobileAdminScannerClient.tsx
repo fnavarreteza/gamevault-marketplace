@@ -61,9 +61,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
   const dict = getDictionary(locale);
   const t = dict.mobileScanner;
   const { user, isAdmin, isConfigured, loading } = useAuth();
-  const { categories, activeStores, settings, formatPrice } = useStoreConfig();
-  const usdToClp = settings.usdToClpRate || 950;
-  const toClp = (usd: number) => Math.round((usd * usdToClp) / 100) * 100;
+  const { categories, activeStores, formatPrice } = useStoreConfig();
 
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -179,20 +177,17 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
 
       if (data.needsApiKey) {
         setPcNotice(
-          locale === 'es'
-            ? 'Configura GEMINI_API_KEY (o PRICECHARTING_API_KEY) en Cloud Run con ./deploy/06-set-api-keys.sh para traer precios automáticamente, o toca el enlace de abajo para verlos en PriceCharting.com.'
-            : 'Set GEMINI_API_KEY (or PRICECHARTING_API_KEY) on Cloud Run using ./deploy/06-set-api-keys.sh to pull prices automatically, or tap below to view on PriceCharting.com.'
+          'Configura GEMINI_API_KEY (o PRICECHARTING_API_KEY) en Cloud Run con ./deploy/06-set-api-keys.sh para traer precios de referencia automáticamente, o toca el enlace de abajo para verlos en PriceCharting.com.'
         );
       } else if (data.warning && list.length === 0) {
         setPcNotice(data.warning);
       }
 
-      // Auto-suggest CIB or Loose price (converted USD -> CLP) into price field if found
+      // Auto-suggest CIB or Loose price in CLP into price field if found
       const top = list[0];
-      const suggestedUsd = top?.cibPrice ?? top?.loosePrice ?? top?.newPrice;
-      if (suggestedUsd) {
-        const suggestedClp = toClp(suggestedUsd);
-        setPrice(String(suggestedClp));
+      const suggestedClp = top?.cibPrice ?? top?.loosePrice ?? top?.newPrice;
+      if (suggestedClp) {
+        setPrice(String(Math.round(suggestedClp)));
         setStartingBid(String(Math.max(1000, Math.round((suggestedClp * 0.7) / 1000) * 1000)));
       }
     } catch {
@@ -673,20 +668,15 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
                   key={label}
                   type="button"
                   disabled={val == null}
-                  onClick={() => val != null && applyReferencePrice(toClp(val))}
+                  onClick={() => val != null && applyReferencePrice(Math.round(val))}
                   className="flex flex-col items-center rounded-xl border border-vault-border bg-vault-surface p-2.5 text-center hover:border-emerald-400 active:scale-95 transition disabled:opacity-40"
                 >
                   <span className="text-[10px] font-medium uppercase text-slate-400">
                     {label}
                   </span>
                   <span className="mt-1 font-mono text-xs font-extrabold text-emerald-400">
-                    {val != null ? formatPrice(toClp(val), locale) : '—'}
+                    {val != null ? formatPrice(Math.round(val), locale) : '—'}
                   </span>
-                  {val != null && (
-                    <span className="text-[10px] text-slate-500">
-                      ~${val.toFixed(0)} USD
-                    </span>
-                  )}
                 </button>
               ))}
             </div>

@@ -109,21 +109,21 @@ async function lookupPriceChartingViaGeminiSearch(
   geminiKey: string,
   searchUrl: string
 ): Promise<{ results: PriceChartingResult[]; warning?: string }> {
-  const prompt = `Use Google Search to look up the current market prices on pricecharting.com for the video game or accessory: "${query}".
-Return ONLY a valid JSON object (no markdown fences, no commentary) with up to 3 matching editions:
+  const prompt = `Usa Google Search para buscar precios de referencia actuales en el mercado chileno y en pricecharting.com para el videojuego o accesorio: "${query}".
+Devuelve ÚNICAMENTE un objeto JSON válido (sin bloques markdown ni comentarios) con hasta 3 ediciones coincidentes y precios enteros directamente en Pesos Chilenos (CLP):
 {
   "results": [
     {
-      "productName": "Exact game name",
-      "consoleName": "Console name",
-      "loosePrice": 45.00,
-      "cibPrice": 75.00,
-      "newPrice": 120.00,
+      "productName": "Nombre exacto del juego",
+      "consoleName": "Nombre de la consola",
+      "loosePrice": 35000,
+      "cibPrice": 55000,
+      "newPrice": 85000,
       "url": "https://www.pricecharting.com/game/..."
     }
   ]
 }
-Use USD numeric values (no dollar signs) or null if a tier is unavailable.`;
+Usa valores numéricos enteros en CLP (sin símbolos de moneda ni puntos) o null si un estado no está disponible.`;
 
   let lastWarning: string | undefined;
 

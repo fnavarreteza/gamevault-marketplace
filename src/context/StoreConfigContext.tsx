@@ -42,7 +42,7 @@ interface StoreConfigContextValue {
   theme: ThemeMode;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
-  formatPrice: (amountUsd: number, locale: Locale) => string;
+  formatPrice: (amountClp: number, locale?: Locale) => string;
   getCategoryLabel: (categoryId: string, locale: Locale) => string;
   getStoreName: (storeId?: string | null) => string;
 }
@@ -82,11 +82,6 @@ export function StoreConfigProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => {
     try {
-      const savedCurr = window.localStorage.getItem(CURRENCY_STORAGE_KEY);
-      if (savedCurr === 'USD' || savedCurr === 'CLP') {
-        setCurrencyState(savedCurr);
-        setUserOverrodeCurrency(true);
-      }
       const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme === 'light' || savedTheme === 'dark') {
         setThemeState(savedTheme);

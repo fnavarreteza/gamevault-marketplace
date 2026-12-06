@@ -79,29 +79,26 @@ export async function POST(request: Request) {
         ? body.mimeType
         : 'image/jpeg';
 
-    const prompt = `You are a video game collector and e-commerce catalog expert for "Maso Games".
-Analyze this photo of a video game, console, or gaming accessory${
-      body.hint ? ` (Admin hint: "${body.hint}")` : ''
+    const prompt = `Eres un experto coleccionista de videojuegos y comercio electrónico para "Maso Games" en Chile.
+Analiza esta foto de un videojuego, consola o accesorio gamer${
+      body.hint ? ` (Pista del admin: "${body.hint}")` : ''
     }.
 
-Return ONLY valid JSON matching this exact schema (no markdown fences):
+Devuelve ÚNICAMENTE JSON válido que coincida con este esquema exacto (sin bloques markdown):
 {
-  "gameName": "Exact official game or hardware name suitable for PriceCharting.com search (e.g. 'The Legend of Zelda: Tears of the Kingdom')",
-  "consoleName": "Official console name for PriceCharting search (e.g. 'Nintendo Switch', 'PlayStation 5', 'NES', 'Super Nintendo', 'Xbox Series X')",
-  "platform": "One of: NINTENDO_SWITCH, PS5, XBOX, RETRO_CLASSIC, PC, ACCESSORIES",
-  "region": "One of: REGION_FREE, NTSC-U, PAL, NTSC-J",
-  "condition": "One of: NEW, OPEN_BOX, USED_LIKE_NEW, USED_GOOD, RETRO_COLLECTOR",
+  "gameName": "Nombre oficial del juego o hardware para búsqueda de referencia (ej. 'The Legend of Zelda: Tears of the Kingdom')",
+  "consoleName": "Nombre oficial de la consola (ej. 'Nintendo Switch', 'PlayStation 5', 'NES', 'Super Nintendo', 'Xbox Series X')",
+  "platform": "Uno de: NINTENDO_SWITCH, PS5, XBOX, RETRO_CLASSIC, PC, ACCESSORIES",
+  "region": "Uno de: REGION_FREE, NTSC-U, PAL, NTSC-J",
+  "condition": "Uno de: NEW, OPEN_BOX, USED_LIKE_NEW, USED_GOOD, RETRO_COLLECTOR",
   "title": {
-    "en": "Compelling marketplace listing title in English (max 90 chars)",
     "es": "Título atractivo para anuncio en Español (máx 90 caracteres)"
   },
   "description": {
-    "en": "Detailed 3-4 sentence collector-friendly product description in English mentioning genre, gameplay highlights, edition details, and visible physical condition from the photo.",
     "es": "Descripción detallada de 3-4 oraciones en Español mencionando género, aspectos destacados del juego, edición y estado físico visible en la foto."
   },
   "includedAccessories": {
-    "en": "Comma-separated list of visible items (e.g. 'Original case, game cartridge/disc, manual')",
-    "es": "Lista separada por comas de artículos visibles (ej. 'Caja original, cartucho/disco, manual')"
+    "es": "Lista separada por comas de artículos visibles en Español (ej. 'Caja original, cartucho/disco, manual')"
   }
 }`;
 
@@ -197,15 +194,15 @@ Return ONLY valid JSON matching this exact schema (no markdown fences):
         ? (parsed.condition as ItemCondition)
         : 'USED_LIKE_NEW',
       title: {
-        en: parsed.title?.en?.trim() || parsed.gameName?.trim() || '',
-        es: parsed.title?.es?.trim() || parsed.title?.en?.trim() || '',
+        en: parsed.title?.es?.trim() || parsed.gameName?.trim() || '',
+        es: parsed.title?.es?.trim() || parsed.gameName?.trim() || '',
       },
       description: {
-        en: parsed.description?.en?.trim() || '',
+        en: parsed.description?.es?.trim() || '',
         es: parsed.description?.es?.trim() || '',
       },
       includedAccessories: {
-        en: parsed.includedAccessories?.en?.trim() || '',
+        en: parsed.includedAccessories?.es?.trim() || '',
         es: parsed.includedAccessories?.es?.trim() || '',
       },
     };

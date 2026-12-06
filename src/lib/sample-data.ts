@@ -4,7 +4,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 /**
- * Generates 6 bilingual sample video game & accessory listings:
+ * Generates 6 sample video game & accessory listings in Spanish (native CLP):
  * - 3 Direct Sales (BUY_NOW)
  * - 3 Live Auctions (AUCTION)
  * Used by scripts/seed.ts AND as a preview fallback when Firebase env vars are not yet set.
@@ -18,18 +18,18 @@ export function buildSampleListings(
     {
       id: 'switch-oled-zelda-edition',
       title: {
-        en: 'Nintendo Switch OLED Model – Tears of the Kingdom Edition (Complete)',
+        en: 'Nintendo Switch Modelo OLED – Edición Tears of the Kingdom (Completa)',
         es: 'Nintendo Switch Modelo OLED – Edición Tears of the Kingdom (Completa)',
       },
       description: {
-        en: 'Mint-condition special edition Nintendo Switch OLED featuring gold Triforce Joy-Cons and ornate Hyrule dock. Adult-owned, screen protector applied since day one. Tested and factory reset.',
+        en: 'Nintendo Switch OLED edición especial en estado impecable con Joy-Con dorados de la Trifuerza y base decorada de Hyrule. Uso adulto, protector de pantalla desde el primer día. Probada y restablecida de fábrica.',
         es: 'Nintendo Switch OLED edición especial en estado impecable con Joy-Con dorados de la Trifuerza y base decorada de Hyrule. Uso adulto, protector de pantalla desde el primer día. Probada y restablecida de fábrica.',
       },
       platform: 'NINTENDO_SWITCH',
       region: 'REGION_FREE',
       condition: 'OPEN_BOX',
       includedAccessories: {
-        en: 'Original box, Hyrule OLED Dock, Left/Right Gold Joy-Cons, Joy-Con Grip, HDMI cable, AC Adapter',
+        en: 'Caja original, Base OLED Hyrule, Joy-Con dorados izquierdo/derecho, Grip, cable HDMI, adaptador de corriente',
         es: 'Caja original, Base OLED Hyrule, Joy-Con dorados izquierdo/derecho, Grip, cable HDMI, adaptador de corriente',
       },
       images: [
@@ -49,18 +49,18 @@ export function buildSampleListings(
     {
       id: 'ps5-dualsense-edge-controller',
       title: {
-        en: 'PlayStation 5 DualSense Edge Wireless Pro Controller – Factory Sealed',
+        en: 'Control Inalámbrico Pro PlayStation 5 DualSense Edge – Sellado de Fábrica',
         es: 'Control Inalámbrico Pro PlayStation 5 DualSense Edge – Sellado de Fábrica',
       },
       description: {
-        en: 'Brand new, factory-sealed Sony DualSense Edge wireless controller for PS5 & PC. Features remappable back buttons, adjustable trigger locks, replaceable stick modules, and braided USB-C cable.',
+        en: 'Control inalámbrico Sony DualSense Edge totalmente nuevo y sellado de fábrica para PS5 y PC. Incluye botones traseros configurables, bloqueo de gatillos, módulos de joystick intercambiables y cable USB-C trenzado.',
         es: 'Control inalámbrico Sony DualSense Edge totalmente nuevo y sellado de fábrica para PS5 y PC. Incluye botones traseros configurables, bloqueo de gatillos, módulos de joystick intercambiables y cable USB-C trenzado.',
       },
       platform: 'PS5',
       region: 'REGION_FREE',
       condition: 'NEW',
       includedAccessories: {
-        en: 'Carrying case, 6 thumbstick caps, 4 back buttons, braided USB-C cable with connector housing',
+        en: 'Estuche rígido, 6 tapas de joystick, 4 paletas traseras, cable USB-C trenzado con seguro',
         es: 'Estuche rígido, 6 tapas de joystick, 4 paletas traseras, cable USB-C trenzado con seguro',
       },
       images: [
@@ -80,18 +80,18 @@ export function buildSampleListings(
     {
       id: 'pro-wireless-esports-headset',
       title: {
-        en: 'Pro Wireless Low-Latency Gaming Headset + Magnetic Charging Dock',
+        en: 'Audífonos Gamer Inalámbricos Pro de Baja Latencia + Base Magnética',
         es: 'Audífonos Gamer Inalámbricos Pro de Baja Latencia + Base Magnética',
       },
       description: {
-        en: 'Tournament-grade 2.4GHz lossless wireless gaming headset compatible with PC, PS5, and Nintendo Switch. Memory foam earcups, detachable broadcast microphone, and 40-hour battery life.',
+        en: 'Audífonos gamer inalámbricos 2.4GHz sin pérdida de nivel torneo, compatibles con PC, PS5 y Nintendo Switch. Almohadillas de espuma viscoelástica, micrófono desmontable y 40 horas de batería.',
         es: 'Audífonos gamer inalámbricos 2.4GHz sin pérdida de nivel torneo, compatibles con PC, PS5 y Nintendo Switch. Almohadillas de espuma viscoelástica, micrófono desmontable y 40 horas de batería.',
       },
       platform: 'ACCESSORIES',
       region: 'REGION_FREE',
       condition: 'USED_LIKE_NEW',
       includedAccessories: {
-        en: '2.4GHz USB-C dongle, magnetic charging stand, detachable mic, 3.5mm audio cable',
+        en: 'Dongle USB-C 2.4GHz, base de carga magnética, micrófono desmontable, cable de audio 3.5mm',
         es: 'Dongle USB-C 2.4GHz, base de carga magnética, micrófono desmontable, cable de audio 3.5mm',
       },
       images: [
@@ -111,18 +111,18 @@ export function buildSampleListings(
     {
       id: 'auction-chrono-trigger-snes-cib',
       title: {
-        en: 'Chrono Trigger (SNES, 1995) – Complete in Box with Maps & Manual',
+        en: 'Chrono Trigger (SNES, 1995) – Completo en Caja con Mapas y Manual',
         es: 'Chrono Trigger (SNES, 1995) – Completo en Caja con Mapas y Manual',
       },
       description: {
-        en: 'Authentic 1995 North American Super Nintendo release of Chrono Trigger. PCB verified genuine, battery saves intact. Includes original crisp box, instruction booklet, both fold-out posters, and registration card.',
+        en: 'Edición auténtica norteamericana de 1995 de Chrono Trigger para Super Nintendo. Placa PCB original verificada y pila guardando partidas. Incluye caja original en gran estado, manual, ambos pósters desplegables y tarjeta de registro.',
         es: 'Edición auténtica norteamericana de 1995 de Chrono Trigger para Super Nintendo. Placa PCB original verificada y pila guardando partidas. Incluye caja original en gran estado, manual, ambos pósters desplegables y tarjeta de registro.',
       },
       platform: 'RETRO_CLASSIC',
       region: 'NTSC-U',
       condition: 'RETRO_COLLECTOR',
       includedAccessories: {
-        en: 'Authentic cartridge, original cardboard box & tray, manual, 2 fold-out posters, acrylic protector',
+        en: 'Cartucho auténtico, caja y bandeja original, manual, 2 pósters desplegables, protector acrílico',
         es: 'Cartucho auténtico, caja y bandeja original, manual, 2 pósters desplegables, protector acrílico',
       },
       images: [
@@ -151,18 +151,18 @@ export function buildSampleListings(
     {
       id: 'auction-xbox-series-x-halo-edition',
       title: {
-        en: 'Xbox Series X 1TB – Halo Infinite Limited Edition Console Bundle',
+        en: 'Xbox Series X 1TB – Consola Edición Limitada Halo Infinite',
         es: 'Xbox Series X 1TB – Consola Edición Limitada Halo Infinite',
       },
       description: {
-        en: 'Rare 20th Anniversary Halo Infinite Limited Edition Xbox Series X with starfield finish and custom startup chime. Matching themed wireless controller included. Clean, quiet fan, smoke-free collector home.',
+        en: 'Rara Xbox Series X Edición Limitada 20° Aniversario de Halo Infinite con acabado estelar y sonido personalizado de encendido. Incluye control inalámbrico temático original. Limpia, silenciosa y de colección.',
         es: 'Rara Xbox Series X Edición Limitada 20° Aniversario de Halo Infinite con acabado estelar y sonido personalizado de encendido. Incluye control inalámbrico temático original. Limpia, silenciosa y de colección.',
       },
       platform: 'XBOX',
       region: 'NTSC-U',
       condition: 'USED_LIKE_NEW',
       includedAccessories: {
-        en: 'Halo Infinite Xbox Series X console, matching limited controller, Ultra High Speed HDMI cable, power cord',
+        en: 'Consola Xbox Series X Halo Infinite, control edición limitada, cable HDMI Ultra High Speed, cable de poder',
         es: 'Consola Xbox Series X Halo Infinite, control edición limitada, cable HDMI Ultra High Speed, cable de poder',
       },
       images: [
@@ -191,18 +191,18 @@ export function buildSampleListings(
     {
       id: 'auction-steam-deck-oled-1tb-limited',
       title: {
-        en: 'Steam Deck OLED 1TB Limited Edition Translucent Smoke (PC Handheld)',
+        en: 'Steam Deck OLED 1TB Edición Limitada Humo Translúcido (PC Portátil)',
         es: 'Steam Deck OLED 1TB Edición Limitada Humo Translúcido (PC Portátil)',
       },
       description: {
-        en: 'Limited run translucent smoke shell with orange accents and anti-glare etched glass 90Hz OLED display. Includes original limited carrying case with removable liner. Ending soon — anti-sniping active!',
+        en: 'Edición limitada en carcasa humo translúcido con detalles naranja y pantalla OLED de 90Hz antirreflejo. Incluye estuche edición limitada con funda interior removible. ¡Termina pronto con protección anti-sniping!',
         es: 'Edición limitada en carcasa humo translúcido con detalles naranja y pantalla OLED de 90Hz antirreflejo. Incluye estuche edición limitada con funda interior removible. ¡Termina pronto con protección anti-sniping!',
       },
       platform: 'PC',
       region: 'REGION_FREE',
       condition: 'OPEN_BOX',
       includedAccessories: {
-        en: 'Limited edition dual-layer carrying case, 45W USB-C charger, microfiber cloth, original box',
+        en: 'Estuche edición limitada doble capa, cargador USB-C 45W, paño de microfibra, caja original',
         es: 'Estuche edición limitada doble capa, cargador USB-C 45W, paño de microfibra, caja original',
       },
       images: [
@@ -237,7 +237,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-chrono-trigger-snes-cib',
         bidderId: 'demo-bidder-2',
         bidderUsername: 'r***o84',
-        amount: 625,
+        amount: 590000,
         createdAt: now - 45 * 60 * 1000,
         triggeredAntiSnipe: false,
       },
@@ -246,7 +246,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-chrono-trigger-snes-cib',
         bidderId: 'demo-bidder-1',
         bidderUsername: 's***n19',
-        amount: 590,
+        amount: 550000,
         createdAt: now - 2 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -255,7 +255,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-chrono-trigger-snes-cib',
         bidderId: 'demo-bidder-3',
         bidderUsername: 'v***x77',
-        amount: 520,
+        amount: 490000,
         createdAt: now - 5 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -264,7 +264,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-chrono-trigger-snes-cib',
         bidderId: 'demo-bidder-1',
         bidderUsername: 's***n19',
-        amount: 450,
+        amount: 440000,
         createdAt: now - 9 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -275,7 +275,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-xbox-series-x-halo-edition',
         bidderId: 'demo-bidder-1',
         bidderUsername: 's***n19',
-        amount: 480,
+        amount: 460000,
         createdAt: now - 2 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -284,7 +284,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-xbox-series-x-halo-edition',
         bidderId: 'demo-bidder-2',
         bidderUsername: 'r***o84',
-        amount: 440,
+        amount: 430000,
         createdAt: now - 4 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -293,7 +293,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-xbox-series-x-halo-edition',
         bidderId: 'demo-bidder-3',
         bidderUsername: 'v***x77',
-        amount: 400,
+        amount: 400000,
         createdAt: now - 6 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -304,7 +304,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-steam-deck-oled-1tb-limited',
         bidderId: 'demo-bidder-3',
         bidderUsername: 'v***x77',
-        amount: 640,
+        amount: 610000,
         createdAt: now - 10 * 60 * 1000,
         triggeredAntiSnipe: false,
       },
@@ -313,7 +313,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-steam-deck-oled-1tb-limited',
         bidderId: 'demo-bidder-2',
         bidderUsername: 'r***o84',
-        amount: 600,
+        amount: 580000,
         createdAt: now - 3 * HOUR,
         triggeredAntiSnipe: false,
       },
@@ -322,7 +322,7 @@ export function buildSampleBids(now: number = Date.now()): Record<string, Bid[]>
         listingId: 'auction-steam-deck-oled-1tb-limited',
         bidderId: 'demo-bidder-1',
         bidderUsername: 's***n19',
-        amount: 550,
+        amount: 540000,
         createdAt: now - 12 * HOUR,
         triggeredAntiSnipe: false,
       },

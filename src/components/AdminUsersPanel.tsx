@@ -19,7 +19,6 @@ import {
 import { Locale, UserProfile } from '@/types/marketplace';
 
 export function AdminUsersPanel({ locale }: { locale: Locale }) {
-  const isEs = locale === 'es';
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [search, setSearch] = useState('');
@@ -56,32 +55,18 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
 
     try {
       await promoteUserByEmail(emailInput.trim());
-      setFeedback(
-        isEs
-          ? `¡${emailInput.trim()} ahora es administrador!`
-          : `${emailInput.trim()} is now an administrator!`
-      );
+      setFeedback(`¡${emailInput.trim()} ahora es administrador!`);
       setEmailInput('');
     } catch (err) {
       const code = err instanceof Error ? err.message : '';
       if (code === 'USER_NOT_FOUND') {
         setError(
-          isEs
-            ? 'Usuario no encontrado. Esa persona debe iniciar sesión en la tienda al menos una vez primero.'
-            : 'User not found. Ask them to sign in to the store at least once first.'
+          'Usuario no encontrado. Esa persona debe iniciar sesión en la tienda al menos una vez primero.'
         );
       } else if (code === 'FIREBASE_NOT_CONFIGURED') {
-        setError(
-          isEs
-            ? 'Configura Firebase en .env.local para administrar roles.'
-            : 'Configure Firebase in .env.local to manage user roles.'
-        );
+        setError('Configura Firebase en .env.local para administrar roles.');
       } else {
-        setError(
-          isEs
-            ? 'No se pudo promover al usuario.'
-            : 'Failed to promote user.'
-        );
+        setError('No se pudo promover al usuario.');
       }
     } finally {
       setSubmittingEmail(false);
@@ -98,17 +83,11 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
       await updateUserRole(target.uid, nextRole);
       setFeedback(
         nextRole === 'admin'
-          ? isEs
-            ? `${target.email} promovido a Administrador.`
-            : `${target.email} promoted to Admin.`
-          : isEs
-          ? `${target.email} cambiado a Comprador.`
-          : `${target.email} changed to Buyer.`
+          ? `${target.email} promovido a Administrador.`
+          : `${target.email} cambiado a Comprador.`
       );
     } catch {
-      setError(
-        isEs ? 'Error al actualizar el rol.' : 'Failed to update role.'
-      );
+      setError('Error al actualizar el rol.');
     } finally {
       setBusyUid(null);
     }
@@ -121,13 +100,11 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
         <div className="flex items-center gap-2">
           <UserPlus className="h-5 w-5 text-red-400" />
           <h2 className="text-lg font-bold text-white">
-            {isEs ? 'Agregar Nuevo Administrador' : 'Add New Administrator'}
+            Agregar Nuevo Administrador
           </h2>
         </div>
         <p className="text-xs text-slate-400">
-          {isEs
-            ? 'Ingresa el correo electrónico de un usuario registrado en la tienda para otorgarle permisos completos de administrador.'
-            : 'Enter the email address of any registered user to grant them full admin dashboard access.'}
+          Ingresa el correo electrónico de un usuario registrado en la tienda para otorgarle permisos completos de administrador.
         </p>
 
         <form onSubmit={handlePromoteByEmail} className="flex flex-col gap-3 sm:flex-row">
@@ -149,7 +126,7 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
             ) : (
               <ShieldCheck className="h-4 w-4" />
             )}
-            {isEs ? 'Hacer Administrador' : 'Grant Admin'}
+            Hacer Administrador
           </button>
         </form>
 
@@ -171,11 +148,10 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-white">
-              {isEs ? 'Usuarios Registrados' : 'Registered Users'} ({users.length})
+              Usuarios Registrados ({users.length})
             </h2>
             <p className="text-xs text-slate-400">
-              {adminCount}{' '}
-              {isEs ? 'administrador(es) activos' : 'active admin(s)'}
+              {adminCount} administrador(es) activos
             </p>
           </div>
           <div className="relative w-full sm:w-64">
@@ -184,7 +160,7 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={isEs ? 'Buscar usuario...' : 'Search user...'}
+              placeholder="Buscar usuario..."
               className="w-full rounded-xl border border-vault-border bg-vault-bg py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-red-500 focus:outline-none"
             />
           </div>
@@ -192,9 +168,7 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
 
         {filteredUsers.length === 0 ? (
           <p className="py-6 text-center text-sm text-slate-400">
-            {isEs
-              ? 'No se encontraron usuarios registrados.'
-              : 'No registered users found.'}
+            No se encontraron usuarios registrados.
           </p>
         ) : (
           <div className="space-y-2">
@@ -218,15 +192,11 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
                             : 'bg-slate-700 text-slate-200'
                         }`}
                       >
-                        {isUserAdmin
-                          ? 'Admin'
-                          : isEs
-                          ? 'Comprador'
-                          : 'Buyer'}
+                        {isUserAdmin ? 'Admin' : 'Comprador'}
                       </span>
                       {isSelf && (
                         <span className="text-[11px] font-semibold text-emerald-400">
-                          ({isEs ? 'Tú' : 'You'})
+                          (Tú)
                         </span>
                       )}
                     </div>
@@ -253,13 +223,7 @@ export function AdminUsersPanel({ locale }: { locale: Locale }) {
                       ) : (
                         <ShieldCheck className="h-3.5 w-3.5" />
                       )}
-                      {isUserAdmin
-                        ? isEs
-                          ? 'Quitar Admin'
-                          : 'Remove Admin'
-                        : isEs
-                        ? 'Hacer Admin'
-                        : 'Make Admin'}
+                      {isUserAdmin ? 'Quitar Admin' : 'Hacer Admin'}
                     </button>
                   )}
                 </div>

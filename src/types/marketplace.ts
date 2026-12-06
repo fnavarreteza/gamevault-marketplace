@@ -1,6 +1,6 @@
-export type Locale = 'en' | 'es';
+export type Locale = 'es';
 
-export type CurrencyCode = 'USD' | 'CLP';
+export type CurrencyCode = 'CLP';
 export type ThemeMode = 'dark' | 'light';
 
 export interface Category {
@@ -21,7 +21,6 @@ export interface Store {
 
 export interface StoreSettings {
   defaultCurrency: CurrencyCode;
-  usdToClpRate: number; // e.g. 950 CLP per 1 USD
   defaultTheme?: ThemeMode;
 }
 
@@ -207,9 +206,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'NINTENDO_SWITCH', name: { en: 'Nintendo Switch', es: 'Nintendo Switch' }, order: 1, active: true },
   { id: 'PS5', name: { en: 'PlayStation 5', es: 'PlayStation 5' }, order: 2, active: true },
   { id: 'XBOX', name: { en: 'Xbox', es: 'Xbox' }, order: 3, active: true },
-  { id: 'RETRO_CLASSIC', name: { en: 'Retro / Classic', es: 'Retro / Clásico' }, order: 4, active: true },
+  { id: 'RETRO_CLASSIC', name: { en: 'Retro / Clásico', es: 'Retro / Clásico' }, order: 4, active: true },
   { id: 'PC', name: { en: 'PC Gaming', es: 'PC Gaming' }, order: 5, active: true },
-  { id: 'ACCESSORIES', name: { en: 'Accessories', es: 'Accesorios' }, order: 6, active: true },
+  { id: 'ACCESSORIES', name: { en: 'Accesorios', es: 'Accesorios' }, order: 6, active: true },
 ];
 
 export const DEFAULT_STORES: Store[] = [
@@ -225,7 +224,6 @@ export const DEFAULT_STORES: Store[] = [
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   defaultCurrency: 'CLP',
-  usdToClpRate: 950,
   defaultTheme: 'dark',
 };
 

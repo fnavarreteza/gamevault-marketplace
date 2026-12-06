@@ -1,6 +1,10 @@
 # Maso games — Step-by-Step Google Cloud & Firebase Deployment Guide
 
-This guide deploys **Maso games** on a **100% serverless, scale-to-zero** Google Cloud architecture optimized to stay within or near the **Google Cloud & Firebase Free Tier** for low-to-moderate traffic.
+This guide deploys **Maso games** on a **100% serverless, scale-to-zero** Google Cloud architecture organized into **3 distinct deployment phases**:
+
+1. **Phase 1 — Public Cloud Run Deployment (`./deploy/phase1-deploy-public-cloudrun.sh`):** Provisions GCP, Firebase, Firestore, Artifact Registry, least-privilege Service Accounts, seeds data, builds the container, and exposes the app publicly on Cloud Run (`--ingress=all`, `$0` idle cost).
+2. **Phase 2 — Regional External Load Balancer + Domain + Cloud Armor (`./deploy/phase2-regional-lb-domain-armor.sh <domain>`):** Migrates Cloud Run behind a Regional External Application Load Balancer (`EXTERNAL_MANAGED`, `STANDARD` tier), Cloud DNS, Regional Certificate Manager HTTPS SSL, and Regional Cloud Armor WAF, locking Cloud Run ingress to `internal-and-cloud-load-balancing`.
+3. **Phase 3 — Continuous Deployment Pipeline via `git pull` (`./deploy/phase3-git-pull-pipeline.sh`):** Pulls the latest commits from GitHub, syncs changed Firebase rules, builds a commit-SHA-tagged container, rolls out a zero-downtime Cloud Run revision (preserving ingress & runtime secrets), and verifies `/api/health`.
 
 > **Updated for the new Firebase Console UI** (Project Shortcuts + **All products** navigation, Blaze plan requirement for Cloud Storage, and both **Windows PowerShell** & **macOS/Linux Bash** CLI commands).
 

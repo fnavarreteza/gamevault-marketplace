@@ -26,12 +26,16 @@ if [[ ! -f "${SCRIPT_DIR}/config.env" ]]; then
   read -rp "Enter Artifact Registry Repo Name [maso-games-repo]: " INPUT_REPO
   AR_REPO="${INPUT_REPO:-maso-games-repo}"
 
+  read -rp "Enter Custom Domain for HTTPS Load Balancer + Cloud Armor (leave blank for IP-only HTTP): " INPUT_DOMAIN
+  CUSTOM_DOMAIN="${INPUT_DOMAIN:-}"
+
   cat > "${SCRIPT_DIR}/config.env" <<EOF
 PROJECT_ID="${PROJECT_ID}"
 REGION="${REGION}"
 SERVICE_NAME="${SERVICE_NAME}"
 AR_REPO="${AR_REPO}"
 BILLING_ACCOUNT_ID=""
+CUSTOM_DOMAIN="${CUSTOM_DOMAIN}"
 EOF
   echo "Saved configuration to deploy/config.env"
 fi
@@ -40,3 +44,4 @@ bash "${SCRIPT_DIR}/01-setup-gcp.sh"
 bash "${SCRIPT_DIR}/02-setup-firebase.sh"
 bash "${SCRIPT_DIR}/03-seed-data.sh"
 bash "${SCRIPT_DIR}/04-build-and-deploy.sh"
+bash "${SCRIPT_DIR}/07-setup-lb-cloud-armor.sh"

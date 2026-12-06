@@ -25,8 +25,10 @@ You can also run any stage independently:
 | `./deploy/01-setup-gcp.sh` | Sets/creates the GCP project, verifies billing, enables required APIs, creates Firestore Native DB & Artifact Registry repo |
 | `./deploy/02-setup-firebase.sh` | Binds Firebase to the GCP project, creates a Web App, auto-generates `.env.local`, and deploys `firestore.rules`, `firestore.indexes.json`, and `storage.rules` |
 | `./deploy/03-seed-data.sh` | Installs npm packages and seeds the 6 bilingual sample listings (3 Buy It Now, 3 Live Auctions) into Firestore |
-| `./deploy/04-build-and-deploy.sh` | Builds the multi-stage container with Cloud Build (`cloudbuild.yaml`), deploys to Cloud Run scale-to-zero (`--min-instances=0`), and verifies `/api/health` |
+| `./deploy/04-build-and-deploy.sh` | Builds the multi-stage container with Cloud Build (`cloudbuild.yaml`), deploys `firestore.rules`, deploys to Cloud Run scale-to-zero (`--min-instances=0`), and verifies `/api/health` |
 | `./deploy/05-promote-admin.sh <email>` | Promotes a registered buyer account to `role: "admin"` directly in Firestore without using the Console UI |
+| `./deploy/06-set-api-keys.sh <gemini> [mp]` | Sets `GEMINI_API_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, and optional `PRICECHARTING_API_KEY` directly on Cloud Run in ~5 seconds |
+| `./deploy/07-setup-lb-cloud-armor.sh [domain]` | Provisions a **Global External Application Load Balancer** + **Cloud Armor** basic OWASP/rate-limiting security policy in front of Cloud Run and locks Cloud Run ingress to `internal-and-cloud-load-balancing` |
 
 ## After Deploying
 

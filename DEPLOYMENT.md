@@ -8,13 +8,38 @@ This guide deploys **Maso games** on a **100% serverless, scale-to-zero** Google
 
 ## Architecture & Cost-Optimization Summary
 
-| Component | Google Cloud Service | Cost-Optimization Configuration |
+```text
+Internet Users (HTTPS / HTTP->HTTPS 301)
+   │
+   ▼
+Global Static External IPv4
+   │
+   ▼
+Global External Application Load Balancer (EXTERNAL_MANAGED + Google-managed SSL)
+   │
+   ▼
+Google Cloud Armor (Basic OWASP WAF: SQLi, XSS, LFI, RCE, Scanners, Protocol + 120 req/min Rate Limit)
+   │
+   ▼
+Serverless NEG ──► Cloud Run (--ingress=internal-and-cloud-load-balancing, --min-instances=0)
+                      ├── Cloud Firestore (Native Mode: Listings, Bids, Orders, Stores, Settings)
+                      ├── Firebase Authentication (Email/Password + Google OAuth)
+                      ├── Cloud Storage for Firebase (Compressed Product Photos)
+                      ├── MercadoPago Chile Checkout Pro + Webhook
+                      └── Gemini 3.8 Flash (Mobile Photo Scanner & PriceCharting Lookup)
+```
+
+| Component | Google Cloud Service | Configuration |
 | :--- | :--- | :--- |
-| **Web App (SSR + UI)** | **Cloud Run** | `--min-instances=0`, `--max-instances=5`, `--cpu=1`, `--memory=512Mi`, `--cpu-throttling` (billed only while handling requests) |
+| **Edge Proxy & TLS** | **Global External Application Load Balancer** | `EXTERNAL_MANAGED`, Global Static IPv4, Google-managed SSL cert + HTTP→HTTPS 301 redirect |
+| **WAF & DDoS Protection** | **Google Cloud Armor (Standard)** | Rate limiting (120 req/min/IP → 429) + OWASP ModSecurity CRS rules (SQLi, XSS, LFI, RCE, Scanners, Protocol Attacks) |
+| **Web App (SSR + UI)** | **Cloud Run** | `--ingress=internal-and-cloud-load-balancing`, `--min-instances=0`, `--max-instances=5`, `--cpu=1`, `--memory=512Mi`, `--cpu-throttling` |
 | **Database & Real-Time Bidding** | **Cloud Firestore (Native Mode)** | Pay-per-operation; 50K reads / 20K writes / 1 GiB storage free per day |
 | **Authentication** | **Firebase Authentication** | Free for Email/Password & Google OAuth (up to 50,000 MAUs) |
 | **Product Images** | **Cloud Storage for Firebase** | Client-side WebP/JPEG compression before upload + immutable CDN caching |
 | **Container Registry** | **Artifact Registry** | Single regional repository (500 MB free/month) |
+
+> **Cost Note:** Cloud Run itself scales to zero (`$0` when idle), while adding the **Global External Application Load Balancer + Cloud Armor Standard** introduces a fixed baseline cost (~`$18/month` for the first 5 forwarding rules + `$5/month` per Cloud Armor policy + `$1/month` per rule + low per-million-request fees). If you ever want `$0` idle cost for a dev environment, you can skip Step 5.4 / `07-setup-lb-cloud-armor.sh` and use the direct Cloud Run URL.
 
 ---
 
@@ -259,6 +284,28 @@ gcloud run deploy "$SERVICE_NAME" \
 ```
 
 Cloud Run prints your live HTTPS URL (for example, `https://maso-games-marketplace-xxxxx-uc.a.run.app`).
+
+### 5.4 Put Global External Application Load Balancer + Cloud Armor in Front of Cloud Run
+
+Run the automated script in **Google Cloud Shell** (recommended):
+
+```bash
+# With a custom domain (provisions free Google-managed HTTPS SSL + HTTP->HTTPS redirect):
+./deploy/07-setup-lb-cloud-armor.sh tienda.tudominio.cl
+
+# Or without a domain yet (serves HTTP on a Global Static IP through Cloud Armor for testing):
+./deploy/07-setup-lb-cloud-armor.sh
+```
+
+What this provisions automatically:
+1. **Global Static External IPv4** (`maso-games-marketplace-lb-ip`).
+2. **Cloud Armor Security Policy** (`maso-games-marketplace-armor-policy`) with:
+   - **Priority 1000:** IP Rate Limiting (`120` req/min per IP → HTTP `429`)
+   - **Priorities 2000–2005:** Preconfigured OWASP WAF rules (`sqli-v33-stable`, `xss-v33-stable`, `lfi-v33-stable`, `rce-v33-stable`, `scannerdetection-v33-stable`, `protocolattack-v33-stable` → HTTP `403`)
+3. **Serverless NEG** targeting your Cloud Run service + **Global External Backend Service (`EXTERNAL_MANAGED`)** with Cloud Armor attached.
+4. **URL Map, Google-managed SSL Certificate, HTTPS Proxy (443), and HTTP→HTTPS 301 Redirect Proxy (80)**.
+5. **Cloud Run Ingress Lockdown (`--ingress=internal-and-cloud-load-balancing`)** so nobody can bypass Cloud Armor via the direct `*.a.run.app` URL.
+6. **DNS Step:** Point an `A` record for your domain to the printed Global Static IPv4 address. Google-managed SSL provisioning completes automatically (~10–20 minutes after DNS propagates).
 
 ---
 

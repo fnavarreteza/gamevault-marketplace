@@ -113,8 +113,21 @@ else
   fi
 fi
 
-echo "==> [4/4] Verifying health endpoint: ${SERVICE_URL}/api/health"
-curl -fsS "${SERVICE_URL}/api/health"
+echo "==> [4/4] Verifying health endpoint..."
+CURRENT_INGRESS="$(gcloud run services describe "${SERVICE_NAME}" --project="${PROJECT_ID}" --region="${REGION}" --format='value(metadata.annotations."run.googleapis.com/ingress")' 2>/dev/null || echo "all")"
+if [[ "${CURRENT_INGRESS}" == "internal-and-cloud-load-balancing" ]]; then
+  echo "    Cloud Run ingress is locked behind External Application Load Balancer + Cloud Armor."
+  if [[ -n "${CUSTOM_DOMAIN:-}" ]]; then
+    curl -fsS "https://${CUSTOM_DOMAIN}/api/health" || echo "    (Verify via https://${CUSTOM_DOMAIN}/api/health once DNS/SSL is active)"
+  else
+    LB_IP="$(gcloud compute addresses describe "${SERVICE_NAME}-lb-ip" --global --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || true)"
+    if [[ -n "${LB_IP}" ]]; then
+      curl -fsS "http://${LB_IP}/api/health" || echo "    (Verify via http://${LB_IP}/api/health)"
+    fi
+  fi
+else
+  curl -fsS "${SERVICE_URL}/api/health"
+fi
 echo ""
 
 echo ""

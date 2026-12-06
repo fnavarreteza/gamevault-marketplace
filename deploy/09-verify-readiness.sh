@@ -28,9 +28,9 @@ REGION="${REGION:-us-central1}"
 SERVICE_NAME="${SERVICE_NAME:-maso-games-marketplace}"
 CUSTOM_DOMAIN="${1:-${CUSTOM_DOMAIN:-}}"
 DNS_ZONE_NAME="${DNS_ZONE_NAME:-${SERVICE_NAME}-dns-zone}"
-IP_NAME="${SERVICE_NAME}-lb-ip"
-ARMOR_POLICY="${SERVICE_NAME}-armor-policy"
-SSL_CERT_NAME="${SERVICE_NAME}-ssl-cert"
+IP_NAME="${SERVICE_NAME}-regional-ip"
+ARMOR_POLICY="${SERVICE_NAME}-regional-armor"
+SSL_CERT_NAME="${SERVICE_NAME}-regional-cert"
 
 PASS=0
 WARN=0
@@ -106,19 +106,26 @@ else
   fail "Cloud Run service '${SERVICE_NAME}' is not deployed yet"
 fi
 
-# 4. External Application Load Balancer & Cloud Armor
-LB_IP="$(gcloud compute addresses describe "${IP_NAME}" --global --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || true)"
-if [[ -n "${LB_IP}" ]]; then
-  ok "Global External Load Balancer Static IPv4 reserved: ${LB_IP}"
+# 4. Regional External Application Load Balancer (STANDARD Tier) & Cloud Armor
+PROXY_SUBNET="$(gcloud compute networks subnets list --network=default --regions="${REGION}" --filter="purpose=REGIONAL_MANAGED_PROXY" --project="${PROJECT_ID}" --format='value(name)' 2>/dev/null | head -n 1 || true)"
+if [[ -n "${PROXY_SUBNET}" ]]; then
+  ok "Regional Proxy-Only Subnet '${PROXY_SUBNET}' exists in ${REGION}"
 else
-  fail "Global Static IP '${IP_NAME}' not found — run ./deploy/07-setup-lb-cloud-armor.sh"
+  fail "Regional Proxy-Only Subnet missing in ${REGION} — run ./deploy/07-setup-lb-cloud-armor.sh"
 fi
 
-if gcloud compute security-policies describe "${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  RULE_COUNT="$(gcloud compute security-policies describe "${ARMOR_POLICY}" --project="${PROJECT_ID}" --format='value(rules.len())')"
-  ok "Cloud Armor policy '${ARMOR_POLICY}' active (${RULE_COUNT} rules configured)"
+LB_IP="$(gcloud compute addresses describe "${IP_NAME}" --region="${REGION}" --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || true)"
+if [[ -n "${LB_IP}" ]]; then
+  ok "Regional External Load Balancer Static IPv4 reserved (${REGION}, STANDARD tier): ${LB_IP}"
 else
-  fail "Cloud Armor policy '${ARMOR_POLICY}' not found"
+  fail "Regional Static IP '${IP_NAME}' not found in ${REGION} — run ./deploy/07-setup-lb-cloud-armor.sh"
+fi
+
+if gcloud compute security-policies describe "${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  RULE_COUNT="$(gcloud compute security-policies describe "${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" --format='value(rules.len())')"
+  ok "Regional Cloud Armor policy '${ARMOR_POLICY}' active in ${REGION} (${RULE_COUNT} rules configured)"
+else
+  warn "Regional Cloud Armor policy '${ARMOR_POLICY}' not active yet (check SECURITY_POLICIES quota in ${PROJECT_ID})"
 fi
 
 # 5. Cloud DNS Zone
@@ -128,16 +135,16 @@ else
   warn "Cloud DNS Zone '${DNS_ZONE_NAME}' not created yet (run ./deploy/08-setup-cloud-dns.sh <domain>)"
 fi
 
-# 6. Google-Managed HTTPS SSL Certificate
-if gcloud compute ssl-certificates describe "${SSL_CERT_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  CERT_STATUS="$(gcloud compute ssl-certificates describe "${SSL_CERT_NAME}" --global --project="${PROJECT_ID}" --format='value(managed.status)')"
+# 6. Regional Google-Managed HTTPS SSL Certificate (Certificate Manager)
+if gcloud certificate-manager certificates describe "${SSL_CERT_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  CERT_STATUS="$(gcloud certificate-manager certificates describe "${SSL_CERT_NAME}" --location="${REGION}" --project="${PROJECT_ID}" --format='value(managed.state)')"
   if [[ "${CERT_STATUS}" == "ACTIVE" ]]; then
-    ok "Google-Managed SSL Certificate '${SSL_CERT_NAME}' is ACTIVE"
+    ok "Regional Google-Managed SSL Certificate '${SSL_CERT_NAME}' is ACTIVE (${REGION})"
   else
-    warn "Google-Managed SSL Certificate '${SSL_CERT_NAME}' status: ${CERT_STATUS} (waiting on DNS propagation)"
+    warn "Regional Google-Managed SSL Certificate '${SSL_CERT_NAME}' state: ${CERT_STATUS} (waiting on DNS CNAME propagation)"
   fi
 else
-  warn "Google-Managed SSL Certificate not provisioned yet (pass your domain to 07/08 scripts)"
+  warn "Regional Google-Managed SSL Certificate not provisioned yet (pass your domain to 07/08 scripts)"
 fi
 
 # 7. Live Health Endpoint Probe

@@ -28,9 +28,9 @@ You can also run any stage independently:
 | `./deploy/04-build-and-deploy.sh` | Builds the multi-stage container with Cloud Build (`cloudbuild.yaml`), deploys `firestore.rules`, deploys to Cloud Run scale-to-zero (`--min-instances=0`), and verifies `/api/health` |
 | `./deploy/05-promote-admin.sh <email>` | Promotes a registered buyer account to `role: "admin"` directly in Firestore without using the Console UI |
 | `./deploy/06-set-api-keys.sh <gemini> [mp]` | Sets `GEMINI_API_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, and optional `PRICECHARTING_API_KEY` directly on Cloud Run in ~5 seconds |
-| `./deploy/07-setup-lb-cloud-armor.sh [domain]` | Provisions a **Global External Application Load Balancer** + **Cloud Armor** basic OWASP/rate-limiting security policy in front of Cloud Run and locks Cloud Run ingress to `internal-and-cloud-load-balancing` |
-| `./deploy/08-setup-cloud-dns.sh <domain>` | Creates a public **Cloud DNS Managed Zone**, points the `A` record to the Load Balancer IP, provisions the **Google-Managed HTTPS SSL Certificate**, and prints the 4 Google Cloud DNS nameservers |
-| `./deploy/09-verify-readiness.sh [domain]` | Runs a full **Production Readiness Audit** across GCP, Firestore, Cloud Run, secrets, Load Balancer, Cloud Armor, Cloud DNS, SSL certificate, and `/api/health` |
+| `./deploy/07-setup-lb-cloud-armor.sh [domain]` | Provisions a **Regional External Application Load Balancer (`EXTERNAL_MANAGED`, `STANDARD` tier)** + Regional Proxy-Only Subnet + **Regional Cloud Armor** (2 consolidated rules, graceful skip if quota=0) + Regional Certificate Manager SSL, and locks Cloud Run ingress to `internal-and-cloud-load-balancing` |
+| `./deploy/08-setup-cloud-dns.sh <domain>` | Creates a public **Cloud DNS Managed Zone**, points the `A` record to the Regional Load Balancer IP, automatically adds the **Regional Certificate Manager DNS Authorization `CNAME`** record, and prints the 4 Google Cloud DNS nameservers |
+| `./deploy/09-verify-readiness.sh [domain]` | Runs a full **Production Readiness Audit** across GCP, Firestore, Cloud Run, secrets, Regional Load Balancer, Proxy Subnet, Regional Cloud Armor, Cloud DNS, Regional SSL certificate, and `/api/health` |
 
 ## After Deploying
 

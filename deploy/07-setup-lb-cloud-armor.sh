@@ -2,13 +2,17 @@
 set -euo pipefail
 
 # ==============================================================================
-# Step 7: Provision Global External Application Load Balancer + Cloud Armor
-#         Basic WAF/DDoS Security Policy in front of Cloud Run (Idempotent)
+# Step 7: Provision REGIONAL External Application Load Balancer (STANDARD Tier)
+#         + Regional Cloud Armor Basic WAF/DDoS Policy in front of Cloud Run
+#
+# Cost-Optimized Regional Architecture:
+#   - Network Tier: STANDARD (30-40% lower egress cost than PREMIUM)
+#   - Proxy-only subnet auto-created in the target region
+#   - Regional Cloud Armor (2 consolidated rules = lowest rule fee; graceful skip if quota=0)
+#   - Regional Google-Managed SSL via Certificate Manager (free) when CUSTOM_DOMAIN is set
 #
 # Usage:
 #   ./deploy/07-setup-lb-cloud-armor.sh [CUSTOM_DOMAIN]
-#   Example (HTTPS with custom domain): ./deploy/07-setup-lb-cloud-armor.sh tienda.masogames.cl
-#   Example (HTTP IP-only test first):  ./deploy/07-setup-lb-cloud-armor.sh
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,19 +35,27 @@ REGION="${REGION:-us-central1}"
 SERVICE_NAME="${SERVICE_NAME:-maso-games-marketplace}"
 CUSTOM_DOMAIN="${1:-${CUSTOM_DOMAIN:-}}"
 
-# Resource naming
+# Strip protocol/slashes if passed
+CUSTOM_DOMAIN="${CUSTOM_DOMAIN#https://}"
+CUSTOM_DOMAIN="${CUSTOM_DOMAIN#http://}"
+CUSTOM_DOMAIN="${CUSTOM_DOMAIN%%/*}"
+CUSTOM_DOMAIN="${CUSTOM_DOMAIN%.}"
+
+# Regional resource names
 LB_PREFIX="${SERVICE_NAME}"
-IP_NAME="${LB_PREFIX}-lb-ip"
+PROXY_SUBNET_NAME="${LB_PREFIX}-proxy-subnet"
+IP_NAME="${LB_PREFIX}-regional-ip"
 NEG_NAME="${LB_PREFIX}-neg"
-BACKEND_NAME="${LB_PREFIX}-backend"
-URL_MAP_NAME="${LB_PREFIX}-url-map"
-HTTP_REDIRECT_MAP="${LB_PREFIX}-http-redirect"
-ARMOR_POLICY="${LB_PREFIX}-armor-policy"
-SSL_CERT_NAME="${LB_PREFIX}-ssl-cert"
-HTTPS_PROXY_NAME="${LB_PREFIX}-https-proxy"
-HTTP_PROXY_NAME="${LB_PREFIX}-http-proxy"
-HTTPS_FWD_RULE="${LB_PREFIX}-https-rule"
-HTTP_FWD_RULE="${LB_PREFIX}-http-rule"
+BACKEND_NAME="${LB_PREFIX}-regional-backend"
+URL_MAP_NAME="${LB_PREFIX}-regional-url-map"
+HTTP_REDIRECT_MAP="${LB_PREFIX}-regional-http-redirect"
+ARMOR_POLICY="${LB_PREFIX}-regional-armor"
+DNS_AUTH_NAME="${LB_PREFIX}-dns-auth"
+SSL_CERT_NAME="${LB_PREFIX}-regional-cert"
+HTTPS_PROXY_NAME="${LB_PREFIX}-regional-https-proxy"
+HTTP_PROXY_NAME="${LB_PREFIX}-regional-http-proxy"
+HTTPS_FWD_RULE="${LB_PREFIX}-regional-https-rule"
+HTTP_FWD_RULE="${LB_PREFIX}-regional-http-rule"
 
 if [[ -z "${PROJECT_ID}" ]]; then
   echo "ERROR: PROJECT_ID could not be determined."
@@ -51,43 +63,64 @@ if [[ -z "${PROJECT_ID}" ]]; then
 fi
 
 echo "=============================================================================="
-echo "  Setting up External Application Load Balancer + Cloud Armor"
+echo "  Regional External Application Load Balancer (STANDARD Tier) + Cloud Armor"
 echo "  Project: ${PROJECT_ID} | Region: ${REGION} | Service: ${SERVICE_NAME}"
-echo "  Domain:  ${CUSTOM_DOMAIN:-<none — HTTP on static IP, add domain later for HTTPS>}"
+echo "  Domain:  ${CUSTOM_DOMAIN:-<none — HTTP on regional static IP>}"
 echo "=============================================================================="
 
-echo "==> [1/7] Enabling Compute Engine API (required for External ALB & Cloud Armor)..."
-gcloud services enable compute.googleapis.com --project="${PROJECT_ID}"
+echo "==> [1/8] Enabling Compute Engine & Certificate Manager APIs..."
+gcloud services enable compute.googleapis.com certificatemanager.googleapis.com --project="${PROJECT_ID}"
 
-echo "==> [2/7] Reserving Global Static External IPv4 address '${IP_NAME}'..."
-if gcloud compute addresses describe "${IP_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  echo "    Static IP '${IP_NAME}' already exists."
+echo "==> [2/8] Ensuring Regional Proxy-Only Subnet exists in ${REGION}..."
+EXISTING_PROXY_SUBNET="$(gcloud compute networks subnets list \
+  --network=default \
+  --regions="${REGION}" \
+  --filter="purpose=REGIONAL_MANAGED_PROXY" \
+  --project="${PROJECT_ID}" \
+  --format='value(name)' 2>/dev/null | head -n 1 || true)"
+
+if [[ -n "${EXISTING_PROXY_SUBNET}" ]]; then
+  echo "    Regional proxy-only subnet '${EXISTING_PROXY_SUBNET}' already exists in ${REGION}."
 else
-  gcloud compute addresses create "${IP_NAME}" \
-    --network-tier=PREMIUM \
-    --ip-version=IPV4 \
-    --global \
+  echo "    Creating proxy-only subnet '${PROXY_SUBNET_NAME}' (10.129.0.0/23) in ${REGION}..."
+  gcloud compute networks subnets create "${PROXY_SUBNET_NAME}" \
+    --purpose=REGIONAL_MANAGED_PROXY \
+    --role=ACTIVE \
+    --region="${REGION}" \
+    --network=default \
+    --range=10.129.0.0/23 \
     --project="${PROJECT_ID}"
 fi
-LB_IP="$(gcloud compute addresses describe "${IP_NAME}" --global --project="${PROJECT_ID}" --format='value(address)')"
-echo "    Load Balancer Static IP: ${LB_IP}"
 
-echo "==> [3/7] Creating Cloud Armor Basic Security Policy '${ARMOR_POLICY}'..."
+echo "==> [3/8] Reserving Regional Static External IPv4 '${IP_NAME}' (STANDARD tier)..."
+if gcloud compute addresses describe "${IP_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Regional static IP '${IP_NAME}' already exists."
+else
+  gcloud compute addresses create "${IP_NAME}" \
+    --region="${REGION}" \
+    --network-tier=STANDARD \
+    --project="${PROJECT_ID}"
+fi
+LB_IP="$(gcloud compute addresses describe "${IP_NAME}" --region="${REGION}" --project="${PROJECT_ID}" --format='value(address)')"
+echo "    Regional Load Balancer IP: ${LB_IP}"
+
+echo "==> [4/8] Creating Regional Cloud Armor Policy '${ARMOR_POLICY}' (2 consolidated rules)..."
 ARMOR_ENABLED="true"
-if gcloud compute security-policies describe "${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  echo "    Security policy '${ARMOR_POLICY}' already exists. Ensuring rules..."
+if gcloud compute security-policies describe "${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Regional security policy '${ARMOR_POLICY}' already exists. Ensuring rules..."
 else
   if ! ARMOR_ERR="$(gcloud compute security-policies create "${ARMOR_POLICY}" \
-    --description="Basic OWASP WAF & rate-limiting policy for Maso games Marketplace" \
+    --type=CLOUD_ARMOR \
+    --region="${REGION}" \
+    --description="Basic Regional OWASP WAF & rate-limiting policy for Maso games" \
     --project="${PROJECT_ID}" 2>&1)"; then
     if echo "${ARMOR_ERR}" | grep -qi "SECURITY_POLICIES"; then
       ARMOR_ENABLED="false"
       echo ""
-      echo "⚠️  Cloud Armor skipped for now: your GCP project currently has quota SECURITY_POLICIES = 0."
-      echo "   Request a quota increase (0 -> 2) here:"
+      echo "⚠️  Regional Cloud Armor skipped: project quota SECURITY_POLICIES is 0."
+      echo "   Request a quota increase (0 -> 2) at:"
       echo "   https://console.cloud.google.com/iam-admin/quotas?project=${PROJECT_ID}"
-      echo "   (Filter by metric: compute.googleapis.com/security_policies)"
-      echo "   Continuing Load Balancer + HTTPS setup now — re-run this script once approved to attach Cloud Armor!"
+      echo "   Continuing Regional Load Balancer setup — re-run this script once approved!"
       echo ""
     else
       echo "${ARMOR_ERR}"
@@ -96,24 +129,21 @@ else
   fi
 fi
 
-# Helper to create or update a Cloud Armor rule idempotently
-upsert_armor_rule() {
+upsert_regional_armor_rule() {
   local PRIORITY="$1"
   shift
   if gcloud compute security-policies rules describe "${PRIORITY}" \
-    --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    --security-policy="${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
     gcloud compute security-policies rules update "${PRIORITY}" \
-      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" "$@" >/dev/null
+      --security-policy="${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" "$@" >/dev/null
   else
     gcloud compute security-policies rules create "${PRIORITY}" \
-      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" "$@" >/dev/null
+      --security-policy="${ARMOR_POLICY}" --region="${REGION}" --project="${PROJECT_ID}" "$@" >/dev/null
   fi
 }
 
 if [[ "${ARMOR_ENABLED}" == "true" ]]; then
-  echo "    Configuring cost-optimized Cloud Armor rules (2 total rules = lowest monthly rule fee)..."
-  # Priority 1000: Basic IP rate limiting (120 req/min per IP -> 429 Too Many Requests)
-  upsert_armor_rule 1000 \
+  upsert_regional_armor_rule 1000 \
     --src-ip-ranges="*" \
     --action=throttle \
     --rate-limit-threshold-count=120 \
@@ -123,23 +153,13 @@ if [[ "${ARMOR_ENABLED}" == "true" ]]; then
     --enforce-on-key=IP \
     --description="Basic IP rate limiting (120 req/min)"
 
-  # Priority 2000: Single combined OWASP ModSecurity CRS rule (SQLi, XSS, LFI, RCE, Scanners, Protocol)
-  upsert_armor_rule 2000 \
+  upsert_regional_armor_rule 2000 \
     --expression="evaluatePreconfiguredExpr('sqli-v33-stable') || evaluatePreconfiguredExpr('xss-v33-stable') || evaluatePreconfiguredExpr('lfi-v33-stable') || evaluatePreconfiguredExpr('rce-v33-stable') || evaluatePreconfiguredExpr('scannerdetection-v33-stable') || evaluatePreconfiguredExpr('protocolattack-v33-stable')" \
     --action=deny-403 \
     --description="Combined OWASP WAF (SQLi/XSS/LFI/RCE/Scanners/Protocol)"
-
-  # Clean up any legacy split rules (2001-2005) if present from an earlier run to avoid extra per-rule charges
-  for OLD_PRIO in 2001 2002 2003 2004 2005; do
-    if gcloud compute security-policies rules describe "${OLD_PRIO}" \
-      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
-      gcloud compute security-policies rules delete "${OLD_PRIO}" \
-        --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" --quiet >/dev/null || true
-    fi
-  done
 fi
 
-echo "==> [4/7] Creating Serverless NEG '${NEG_NAME}' targeting Cloud Run '${SERVICE_NAME}'..."
+echo "==> [5/8] Creating Serverless NEG '${NEG_NAME}' targeting Cloud Run '${SERVICE_NAME}'..."
 if gcloud compute network-endpoint-groups describe "${NEG_NAME}" \
   --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   echo "    Serverless NEG '${NEG_NAME}' already exists."
@@ -151,74 +171,86 @@ else
     --project="${PROJECT_ID}"
 fi
 
-echo "==> [5/7] Creating Global Backend Service '${BACKEND_NAME}' & attaching Cloud Armor..."
-if gcloud compute backend-services describe "${BACKEND_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
-  echo "    Backend service '${BACKEND_NAME}' already exists."
+echo "==> [6/8] Creating Regional Backend Service '${BACKEND_NAME}'..."
+if gcloud compute backend-services describe "${BACKEND_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Regional backend service '${BACKEND_NAME}' already exists."
 else
   gcloud compute backend-services create "${BACKEND_NAME}" \
     --load-balancing-scheme=EXTERNAL_MANAGED \
     --protocol=HTTPS \
-    --global \
+    --region="${REGION}" \
     --project="${PROJECT_ID}"
 fi
 
-# Attach Serverless NEG if not already attached
-if ! gcloud compute backend-services describe "${BACKEND_NAME}" --global --project="${PROJECT_ID}" \
+if ! gcloud compute backend-services describe "${BACKEND_NAME}" --region="${REGION}" --project="${PROJECT_ID}" \
   --format='value(backends[].group)' | grep -q "${NEG_NAME}"; then
   gcloud compute backend-services add-backend "${BACKEND_NAME}" \
-    --global \
+    --region="${REGION}" \
     --network-endpoint-group="${NEG_NAME}" \
     --network-endpoint-group-region="${REGION}" \
     --project="${PROJECT_ID}"
 fi
 
-# Attach Cloud Armor Security Policy to Backend Service (if quota allowed creation)
 if [[ "${ARMOR_ENABLED}" == "true" ]]; then
   gcloud compute backend-services update "${BACKEND_NAME}" \
-    --global \
+    --region="${REGION}" \
     --security-policy="${ARMOR_POLICY}" \
     --project="${PROJECT_ID}"
 fi
 
-echo "==> [6/7] Configuring URL Map, Proxies, SSL Certificate & Forwarding Rules..."
-if ! gcloud compute url-maps describe "${URL_MAP_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+echo "==> [7/8] Configuring Regional URL Map, Proxies, SSL Certificate & Forwarding Rules..."
+if ! gcloud compute url-maps describe "${URL_MAP_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   gcloud compute url-maps create "${URL_MAP_NAME}" \
     --default-service="${BACKEND_NAME}" \
-    --global \
+    --region="${REGION}" \
     --project="${PROJECT_ID}"
 fi
 
 if [[ -n "${CUSTOM_DOMAIN}" ]]; then
-  # Provision Google-managed SSL certificate for HTTPS on port 443
-  if ! gcloud compute ssl-certificates describe "${SSL_CERT_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
-    gcloud compute ssl-certificates create "${SSL_CERT_NAME}" \
-      --domains="${CUSTOM_DOMAIN}" \
-      --global \
+  # Create Regional DNS Authorization + Regional Google-Managed Certificate via Certificate Manager
+  if ! gcloud certificate-manager dns-authorizations describe "${DNS_AUTH_NAME}" \
+    --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud certificate-manager dns-authorizations create "${DNS_AUTH_NAME}" \
+      --domain="${CUSTOM_DOMAIN}" \
+      --location="${REGION}" \
       --project="${PROJECT_ID}"
   fi
 
-  if ! gcloud compute target-https-proxies describe "${HTTPS_PROXY_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  if ! gcloud certificate-manager certificates describe "${SSL_CERT_NAME}" \
+    --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud certificate-manager certificates create "${SSL_CERT_NAME}" \
+      --domains="${CUSTOM_DOMAIN}" \
+      --dns-authorizations="${DNS_AUTH_NAME}" \
+      --location="${REGION}" \
+      --project="${PROJECT_ID}"
+  fi
+
+  CERT_FULL_URI="projects/${PROJECT_ID}/locations/${REGION}/certificates/${SSL_CERT_NAME}"
+
+  if ! gcloud compute target-https-proxies describe "${HTTPS_PROXY_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
     gcloud compute target-https-proxies create "${HTTPS_PROXY_NAME}" \
       --url-map="${URL_MAP_NAME}" \
-      --ssl-certificates="${SSL_CERT_NAME}" \
-      --global \
+      --certificate-manager-certificates="${CERT_FULL_URI}" \
+      --region="${REGION}" \
       --project="${PROJECT_ID}"
   fi
 
-  if ! gcloud compute forwarding-rules describe "${HTTPS_FWD_RULE}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  if ! gcloud compute forwarding-rules describe "${HTTPS_FWD_RULE}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
     gcloud compute forwarding-rules create "${HTTPS_FWD_RULE}" \
       --load-balancing-scheme=EXTERNAL_MANAGED \
-      --network-tier=PREMIUM \
+      --network-tier=STANDARD \
+      --network=default \
       --address="${IP_NAME}" \
-      --global \
+      --region="${REGION}" \
       --target-https-proxy="${HTTPS_PROXY_NAME}" \
+      --target-https-proxy-region="${REGION}" \
       --ports=443 \
       --project="${PROJECT_ID}"
   fi
 
-  # Create HTTP -> HTTPS 301 Redirect URL Map on port 80
-  if ! gcloud compute url-maps describe "${HTTP_REDIRECT_MAP}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
-    gcloud compute url-maps import "${HTTP_REDIRECT_MAP}" --global --project="${PROJECT_ID}" --quiet <<EOF
+  # HTTP -> HTTPS 301 Redirect on port 80
+  if ! gcloud compute url-maps describe "${HTTP_REDIRECT_MAP}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud compute url-maps import "${HTTP_REDIRECT_MAP}" --region="${REGION}" --project="${PROJECT_ID}" --quiet <<EOF
 name: ${HTTP_REDIRECT_MAP}
 defaultUrlRedirect:
   httpsRedirect: true
@@ -226,47 +258,49 @@ defaultUrlRedirect:
 EOF
   fi
 
-  if gcloud compute target-http-proxies describe "${HTTP_PROXY_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  if gcloud compute target-http-proxies describe "${HTTP_PROXY_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
     gcloud compute target-http-proxies update "${HTTP_PROXY_NAME}" \
       --url-map="${HTTP_REDIRECT_MAP}" \
-      --global \
+      --url-map-region="${REGION}" \
+      --region="${REGION}" \
       --project="${PROJECT_ID}"
   else
     gcloud compute target-http-proxies create "${HTTP_PROXY_NAME}" \
       --url-map="${HTTP_REDIRECT_MAP}" \
-      --global \
+      --url-map-region="${REGION}" \
+      --region="${REGION}" \
       --project="${PROJECT_ID}"
   fi
 else
-  # No custom domain provided yet: serve HTTP directly on port 80 through Cloud Armor
-  if ! gcloud compute target-http-proxies describe "${HTTP_PROXY_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  if ! gcloud compute target-http-proxies describe "${HTTP_PROXY_NAME}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
     gcloud compute target-http-proxies create "${HTTP_PROXY_NAME}" \
       --url-map="${URL_MAP_NAME}" \
-      --global \
+      --url-map-region="${REGION}" \
+      --region="${REGION}" \
       --project="${PROJECT_ID}"
   fi
 fi
 
-if ! gcloud compute forwarding-rules describe "${HTTP_FWD_RULE}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then
+if ! gcloud compute forwarding-rules describe "${HTTP_FWD_RULE}" --region="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   gcloud compute forwarding-rules create "${HTTP_FWD_RULE}" \
     --load-balancing-scheme=EXTERNAL_MANAGED \
-    --network-tier=PREMIUM \
+    --network-tier=STANDARD \
+    --network=default \
     --address="${IP_NAME}" \
-    --global \
+    --region="${REGION}" \
     --target-http-proxy="${HTTP_PROXY_NAME}" \
+    --target-http-proxy-region="${REGION}" \
     --ports=80 \
     --project="${PROJECT_ID}"
 fi
 
-echo "==> [7/7] Locking Cloud Run ingress to 'internal-and-cloud-load-balancing' (prevents Cloud Armor bypass)..."
+echo "==> [8/8] Locking Cloud Run ingress to 'internal-and-cloud-load-balancing'..."
 gcloud run services update "${SERVICE_NAME}" \
   --project="${PROJECT_ID}" \
   --region="${REGION}" \
   --ingress=internal-and-cloud-load-balancing
 
-# Authorize Custom Domain in Firebase Authentication (if provided)
 if [[ -n "${CUSTOM_DOMAIN}" ]]; then
-  echo "    Authorizing '${CUSTOM_DOMAIN}' in Firebase Authentication..."
   ACCESS_TOKEN="$(gcloud auth print-access-token)"
   CURRENT_DOMAINS="$(curl -fsS \
     -H "Authorization: Bearer ${ACCESS_TOKEN}" \
@@ -286,20 +320,16 @@ fi
 
 echo ""
 echo "=============================================================================="
-echo "✅ EXTERNAL APPLICATION LOAD BALANCER + CLOUD ARMOR PROVISIONED!"
-echo "   Static Global IPv4:  ${LB_IP}"
-echo "   Cloud Armor Policy:  ${ARMOR_POLICY} (Rate Limit + OWASP SQLi/XSS/LFI/RCE/Scanners/Protocol)"
-echo "   Cloud Run Ingress:   internal-and-cloud-load-balancing (direct *.run.app blocked)"
+echo "✅ REGIONAL EXTERNAL APPLICATION LOAD BALANCER PROVISIONED (${REGION}, STANDARD TIER)!"
+echo "   Regional Static IPv4: ${LB_IP}"
+echo "   Cloud Armor Status:   ${ARMOR_ENABLED} (${ARMOR_POLICY})"
+echo "   Cloud Run Ingress:    internal-and-cloud-load-balancing"
 echo ""
 if [[ -n "${CUSTOM_DOMAIN}" ]]; then
-  echo "👉 Point your DNS A Record to the Load Balancer IP:"
-  echo "   Type: A | Name: ${CUSTOM_DOMAIN} | Value: ${LB_IP}"
-  echo "   Google-managed SSL cert status: gcloud compute ssl-certificates describe ${SSL_CERT_NAME} --global"
-  echo "   Live URL (once DNS & SSL are ACTIVE): https://${CUSTOM_DOMAIN}/es"
+  echo "👉 Next step — configure Cloud DNS A record + SSL DNS authorization CNAME:"
+  echo "   ./deploy/08-setup-cloud-dns.sh ${CUSTOM_DOMAIN}"
 else
-  echo "👉 Test over HTTP (takes 2-5 min for Global LB propagation):"
+  echo "👉 Test over HTTP (allow ~2 min for Regional LB propagation):"
   echo "   http://${LB_IP}/api/health"
-  echo "👉 To enable HTTPS with a free Google-managed SSL certificate, re-run with your domain:"
-  echo "   ./deploy/07-setup-lb-cloud-armor.sh tienda.tudominio.cl"
 fi
 echo "=============================================================================="

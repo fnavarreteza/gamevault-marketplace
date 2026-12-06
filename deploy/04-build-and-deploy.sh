@@ -55,7 +55,7 @@ gcloud builds submit \
   --substitutions="_IMAGE_URI=${IMAGE_URI},_NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY},_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN},_NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID},_NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET},_NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID},_NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}" \
   .
 
-echo "==> [2/3] Deploying '${SERVICE_NAME}' to Cloud Run (scale-to-zero, lowest-cost tier)..."
+echo "==> [2/4] Deploying '${SERVICE_NAME}' to Cloud Run (scale-to-zero, lowest-cost tier)..."
 RUNTIME_ENV_ARGS=()
 ENV_PAIRS=()
 if [[ -n "${GEMINI_API_KEY:-}" ]]; then
@@ -141,7 +141,7 @@ if [[ "${CURRENT_INGRESS}" == "internal-and-cloud-load-balancing" ]]; then
   if [[ -n "${CUSTOM_DOMAIN:-}" ]]; then
     curl -fsS "https://${CUSTOM_DOMAIN}/api/health" || echo "    (Verify via https://${CUSTOM_DOMAIN}/api/health once DNS/SSL is active)"
   else
-    LB_IP="$(gcloud compute addresses describe "${SERVICE_NAME}-lb-ip" --global --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || true)"
+    LB_IP="$(gcloud compute addresses describe "${SERVICE_NAME}-regional-ip" --region="${REGION}" --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || gcloud compute addresses describe "${SERVICE_NAME}-lb-ip" --global --project="${PROJECT_ID}" --format='value(address)' 2>/dev/null || true)"
     if [[ -n "${LB_IP}" ]]; then
       curl -fsS "http://${LB_IP}/api/health" || echo "    (Verify via http://${LB_IP}/api/health)"
     fi
@@ -154,8 +154,7 @@ echo ""
 echo ""
 echo "=============================================================================="
 echo "✅ DEPLOYMENT COMPLETE!"
-echo "   Live URL (EN): ${SERVICE_URL}/en"
-echo "   Live URL (ES): ${SERVICE_URL}/es"
+echo "   Live URL: ${SERVICE_URL}/es"
 echo ""
 echo "👉 Final 2 manual steps (1 minute):"
 echo "   1. Add '${SERVICE_HOST}' to Firebase Authorized Domains (for Google Sign-In):"

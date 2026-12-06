@@ -12,13 +12,13 @@ This guide deploys **Maso games** on a **100% serverless, scale-to-zero** Google
 Internet Users (HTTPS / HTTP->HTTPS 301)
    │
    ▼
-Global Static External IPv4
+Regional Static External IPv4 (STANDARD Network Tier)
    │
    ▼
-Global External Application Load Balancer (EXTERNAL_MANAGED + Google-managed SSL)
-   │
+Regional External Application Load Balancer (EXTERNAL_MANAGED + Regional Certificate Manager SSL)
+   │   └── Regional Proxy-Only Subnet (10.129.0.0/23)
    ▼
-Google Cloud Armor (Basic OWASP WAF: SQLi, XSS, LFI, RCE, Scanners, Protocol + 120 req/min Rate Limit)
+Regional Google Cloud Armor (2 Consolidated Rules: 120 req/min Rate Limit + Combined OWASP WAF)
    │
    ▼
 Serverless NEG ──► Cloud Run (--ingress=internal-and-cloud-load-balancing, --min-instances=0)
@@ -31,15 +31,15 @@ Serverless NEG ──► Cloud Run (--ingress=internal-and-cloud-load-balancing,
 
 | Component | Google Cloud Service | Configuration |
 | :--- | :--- | :--- |
-| **Edge Proxy & TLS** | **Global External Application Load Balancer** | `EXTERNAL_MANAGED`, Global Static IPv4, Google-managed SSL cert + HTTP→HTTPS 301 redirect |
-| **WAF & DDoS Protection** | **Google Cloud Armor (Standard)** | Rate limiting (120 req/min/IP → 429) + OWASP ModSecurity CRS rules (SQLi, XSS, LFI, RCE, Scanners, Protocol Attacks) |
-| **Web App (SSR + UI)** | **Cloud Run** | `--ingress=internal-and-cloud-load-balancing`, `--min-instances=0`, `--max-instances=5`, `--cpu=1`, `--memory=512Mi`, `--cpu-throttling` |
+| **Edge Proxy & TLS** | **Regional External Application Load Balancer** | `EXTERNAL_MANAGED`, `STANDARD` network tier (30–40% cheaper egress), Regional Static IPv4, Regional Proxy-Only Subnet, Regional Certificate Manager Google-managed SSL + HTTP→HTTPS 301 redirect |
+| **WAF & DDoS Protection** | **Regional Google Cloud Armor (Standard)** | 2 consolidated rules: Rate limiting (120 req/min/IP → 429) + Combined OWASP ModSecurity CRS (SQLi, XSS, LFI, RCE, Scanners, Protocol Attacks → 403) |
+| **Web App (SSR + UI)** | **Cloud Run** | `--ingress=internal-and-cloud-load-balancing`, `--min-instances=0`, `--max-instances=3`, `--cpu=1`, `--memory=512Mi`, `--cpu-throttling`, `--no-cpu-boost`, least-privilege SA (`maso-games-run-sa`) |
 | **Database & Real-Time Bidding** | **Cloud Firestore (Native Mode)** | Pay-per-operation; 50K reads / 20K writes / 1 GiB storage free per day |
 | **Authentication** | **Firebase Authentication** | Free for Email/Password & Google OAuth (up to 50,000 MAUs) |
 | **Product Images** | **Cloud Storage for Firebase** | Client-side WebP/JPEG compression before upload + immutable CDN caching |
-| **Container Registry** | **Artifact Registry** | Single regional repository (500 MB free/month) |
+| **Container Registry** | **Artifact Registry** | Single regional repository (500 MB free/month) with `keepCount=2` cleanup policy |
 
-> **Cost Note:** Cloud Run itself scales to zero (`$0` when idle), while adding the **Global External Application Load Balancer + Cloud Armor Standard** introduces a fixed baseline cost (~`$18/month` for the first 5 forwarding rules + `$5/month` per Cloud Armor policy + `$1/month` per rule + low per-million-request fees). If you ever want `$0` idle cost for a dev environment, you can skip Step 5.4 / `07-setup-lb-cloud-armor.sh` and use the direct Cloud Run URL.
+> **Cost Note:** Cloud Run itself scales to zero (`$0` when idle), while adding the **Regional External Application Load Balancer (STANDARD tier) + Regional Cloud Armor Standard** introduces a lower egress cost (~30–40% cheaper than Global `PREMIUM` tier) alongside the baseline forwarding rule fee (~`$18/month` for up to 5 rules) and optional Cloud Armor (`$5/month` policy + `$2/month` for 2 consolidated rules). If you ever want `$0` idle cost for a dev environment, you can skip Step 5.4 / `07-setup-lb-cloud-armor.sh` and use the direct Cloud Run URL.
 
 ---
 
@@ -285,27 +285,28 @@ gcloud run deploy "$SERVICE_NAME" \
 
 Cloud Run prints your live HTTPS URL (for example, `https://maso-games-marketplace-xxxxx-uc.a.run.app`).
 
-### 5.4 Put Global External Application Load Balancer + Cloud Armor in Front of Cloud Run
+### 5.4 Put Regional External Application Load Balancer (`STANDARD` Tier) + Regional Cloud Armor in Front of Cloud Run
 
 Run the automated script in **Google Cloud Shell** (recommended):
 
 ```bash
-# With a custom domain (provisions free Google-managed HTTPS SSL + HTTP->HTTPS redirect):
+# With a custom domain (provisions free Regional Certificate Manager HTTPS SSL + HTTP->HTTPS redirect):
 ./deploy/07-setup-lb-cloud-armor.sh tienda.tudominio.cl
 
-# Or without a domain yet (serves HTTP on a Global Static IP through Cloud Armor for testing):
+# Or without a domain yet (serves HTTP on a Regional Static IP for testing):
 ./deploy/07-setup-lb-cloud-armor.sh
 ```
 
-What this provisions automatically:
-1. **Global Static External IPv4** (`maso-games-marketplace-lb-ip`).
-2. **Cloud Armor Security Policy** (`maso-games-marketplace-armor-policy`) with:
+What this provisions automatically in `${REGION}`:
+1. **Regional Proxy-Only Subnet** (`maso-games-marketplace-proxy-subnet`, `10.129.0.0/23`, `--purpose=REGIONAL_MANAGED_PROXY`) required for Regional External ALB.
+2. **Regional Static External IPv4** (`maso-games-marketplace-regional-ip`, `--network-tier=STANDARD`).
+3. **Regional Cloud Armor Security Policy** (`maso-games-marketplace-regional-armor`) with 2 consolidated rules (gracefully skipped if project `SECURITY_POLICIES` quota is `0`):
    - **Priority 1000:** IP Rate Limiting (`120` req/min per IP → HTTP `429`)
-   - **Priorities 2000–2005:** Preconfigured OWASP WAF rules (`sqli-v33-stable`, `xss-v33-stable`, `lfi-v33-stable`, `rce-v33-stable`, `scannerdetection-v33-stable`, `protocolattack-v33-stable` → HTTP `403`)
-3. **Serverless NEG** targeting your Cloud Run service + **Global External Backend Service (`EXTERNAL_MANAGED`)** with Cloud Armor attached.
-4. **URL Map, Google-managed SSL Certificate, HTTPS Proxy (443), and HTTP→HTTPS 301 Redirect Proxy (80)**.
-5. **Cloud Run Ingress Lockdown (`--ingress=internal-and-cloud-load-balancing`)** so nobody can bypass Cloud Armor via the direct `*.a.run.app` URL.
-6. **DNS Step:** Point an `A` record for your domain to the printed Global Static IPv4 address. Google-managed SSL provisioning completes automatically (~10–20 minutes after DNS propagates).
+   - **Priority 2000:** Combined OWASP WAF rule (`sqli`, `xss`, `lfi`, `rce`, `scannerdetection`, `protocolattack` → HTTP `403`)
+4. **Serverless NEG** targeting your Cloud Run service + **Regional External Backend Service (`EXTERNAL_MANAGED`)**.
+5. **Regional URL Map, Regional Certificate Manager DNS Authorization & Google-Managed SSL Certificate, Regional HTTPS Proxy (443), and Regional HTTP→HTTPS 301 Redirect Proxy (80)**.
+6. **Cloud Run Ingress Lockdown (`--ingress=internal-and-cloud-load-balancing`)** so nobody can bypass the Load Balancer via the direct `*.a.run.app` URL.
+7. **DNS Step:** Run `./deploy/08-setup-cloud-dns.sh tienda.tudominio.cl` to create the Cloud DNS zone, point the `A` record to the Regional Static IPv4, and automatically insert the Certificate Manager DNS Authorization `CNAME` record for SSL activation.
 
 ---
 

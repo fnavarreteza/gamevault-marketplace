@@ -61,7 +61,7 @@ gcloud services enable \
   --project="${PROJECT_ID}"
 
 echo "==> [3b/5] Creating dedicated least-privilege Cloud Run Service Account..."
-RUN_SA_NAME="${SERVICE_NAME:-maso-games-marketplace}-sa"
+RUN_SA_NAME="maso-games-run-sa"
 RUN_SA_EMAIL="${RUN_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 if gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   echo "    Service account '${RUN_SA_EMAIL}' already exists."
@@ -77,6 +77,26 @@ gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
   --role="roles/datastore.user" \
   --condition=None >/dev/null
 echo "    ✅ Bound ONLY 'roles/datastore.user' to ${RUN_SA_EMAIL} (least privilege)."
+
+echo "==> [3c/5] Creating dedicated least-privilege Cloud Build Service Account..."
+BUILD_SA_NAME="maso-games-build-sa"
+BUILD_SA_EMAIL="${BUILD_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud iam service-accounts describe "${BUILD_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  echo "    Build service account '${BUILD_SA_EMAIL}' already exists."
+else
+  gcloud iam service-accounts create "${BUILD_SA_NAME}" \
+    --display-name="Maso games Cloud Build SA (Least Privilege)" \
+    --project="${PROJECT_ID}"
+fi
+
+# Minimal roles for Cloud Build: read uploaded source tarball, push Docker image, write build logs
+for ROLE in roles/artifactregistry.writer roles/logging.logWriter roles/storage.objectViewer; do
+  gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+    --member="serviceAccount:${BUILD_SA_EMAIL}" \
+    --role="${ROLE}" \
+    --condition=None >/dev/null
+done
+echo "    ✅ Bound minimal build roles (artifactregistry.writer, logging.logWriter, storage.objectViewer) to ${BUILD_SA_EMAIL}."
 
 echo "==> [4/5] Ensuring Firestore (Native Mode) database exists in ${REGION}..."
 if gcloud firestore databases describe --database="(default)" --project="${PROJECT_ID}" >/dev/null 2>&1; then

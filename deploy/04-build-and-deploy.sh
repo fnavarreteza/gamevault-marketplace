@@ -39,10 +39,19 @@ fi
 ${FIREBASE_CMD} deploy --only firestore:rules --project "${PROJECT_ID}" || echo "    ⚠️  Skipped auto-deploying firestore:rules (run 'firebase deploy --only firestore:rules' manually if needed)."
 
 echo "==> [1/4] Building multi-stage Docker image in Cloud Build..."
+BUILD_SA_NAME="maso-games-build-sa"
+BUILD_SA_EMAIL="${BUILD_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+BUILD_SA_ARG=()
+if gcloud iam service-accounts describe "${BUILD_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+  BUILD_SA_ARG=(--service-account="projects/${PROJECT_ID}/serviceAccounts/${BUILD_SA_EMAIL}")
+  echo "    Using dedicated least-privilege Cloud Build SA: ${BUILD_SA_EMAIL}"
+fi
+
 gcloud builds submit \
   --project="${PROJECT_ID}" \
   --region="${REGION}" \
   --config=cloudbuild.yaml \
+  "${BUILD_SA_ARG[@]}" \
   --substitutions="_IMAGE_URI=${IMAGE_URI},_NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY},_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN},_NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID},_NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET},_NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID},_NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}" \
   .
 
@@ -69,7 +78,7 @@ if [[ ${#ENV_PAIRS[@]} -gt 0 ]]; then
   RUNTIME_ENV_ARGS=(--set-env-vars "${JOINED_ENV}")
 fi
 
-RUN_SA_NAME="${SERVICE_NAME}-sa"
+RUN_SA_NAME="maso-games-run-sa"
 RUN_SA_EMAIL="${RUN_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
 SA_ARG=()
 if gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then

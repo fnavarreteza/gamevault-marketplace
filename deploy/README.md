@@ -29,6 +29,8 @@ You can also run any stage independently:
 | `./deploy/05-promote-admin.sh <email>` | Promotes a registered buyer account to `role: "admin"` directly in Firestore without using the Console UI |
 | `./deploy/06-set-api-keys.sh <gemini> [mp]` | Sets `GEMINI_API_KEY`, `MERCADOPAGO_ACCESS_TOKEN`, and optional `PRICECHARTING_API_KEY` directly on Cloud Run in ~5 seconds |
 | `./deploy/07-setup-lb-cloud-armor.sh [domain]` | Provisions a **Global External Application Load Balancer** + **Cloud Armor** basic OWASP/rate-limiting security policy in front of Cloud Run and locks Cloud Run ingress to `internal-and-cloud-load-balancing` |
+| `./deploy/08-setup-cloud-dns.sh <domain>` | Creates a public **Cloud DNS Managed Zone**, points the `A` record to the Load Balancer IP, provisions the **Google-Managed HTTPS SSL Certificate**, and prints the 4 Google Cloud DNS nameservers |
+| `./deploy/09-verify-readiness.sh [domain]` | Runs a full **Production Readiness Audit** across GCP, Firestore, Cloud Run, secrets, Load Balancer, Cloud Armor, Cloud DNS, SSL certificate, and `/api/health` |
 
 ## After Deploying
 

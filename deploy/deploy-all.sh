@@ -45,3 +45,7 @@ bash "${SCRIPT_DIR}/02-setup-firebase.sh"
 bash "${SCRIPT_DIR}/03-seed-data.sh"
 bash "${SCRIPT_DIR}/04-build-and-deploy.sh"
 bash "${SCRIPT_DIR}/07-setup-lb-cloud-armor.sh"
+if [[ -n "${CUSTOM_DOMAIN:-}" ]]; then
+  bash "${SCRIPT_DIR}/08-setup-cloud-dns.sh" "${CUSTOM_DOMAIN}"
+fi
+bash "${SCRIPT_DIR}/09-verify-readiness.sh" "${CUSTOM_DOMAIN:-}" || true

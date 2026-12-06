@@ -70,7 +70,7 @@ else
     --type=firestore-native
 fi
 
-echo "==> [5/5] Ensuring Artifact Registry repository '${AR_REPO}' exists in ${REGION}..."
+echo "==> [5/5] Ensuring Artifact Registry repository '${AR_REPO}' exists in ${REGION} (with 2-image free-tier cleanup policy)..."
 if gcloud artifacts repositories describe "${AR_REPO}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   echo "    Artifact Registry repo '${AR_REPO}' already exists."
 else
@@ -80,6 +80,29 @@ else
     --description="Maso games Marketplace Docker images" \
     --project="${PROJECT_ID}"
 fi
+
+# Keep only the 2 most recent container images so Artifact Registry stays within the 500MB/mo Free Tier ($0)
+CLEANUP_JSON="$(mktemp)"
+cat > "${CLEANUP_JSON}" <<'EOF'
+[
+  {
+    "name": "keep-latest-2-images",
+    "action": { "type": "Keep" },
+    "mostRecentVersions": { "keepCount": 2 }
+  },
+  {
+    "name": "delete-old-images",
+    "action": { "type": "Delete" },
+    "condition": { "tagState": "ANY", "olderThan": "86400s" }
+  }
+]
+EOF
+gcloud artifacts repositories set-cleanup-policies "${AR_REPO}" \
+  --location="${REGION}" \
+  --project="${PROJECT_ID}" \
+  --policy="${CLEANUP_JSON}" \
+  --no-dry-run >/dev/null 2>&1 || true
+rm -f "${CLEANUP_JSON}"
 
 echo ""
 echo "✅ Step 1 complete: GCP project '${PROJECT_ID}' is ready."

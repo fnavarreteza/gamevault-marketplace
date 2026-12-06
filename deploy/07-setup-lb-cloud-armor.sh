@@ -95,7 +95,7 @@ upsert_armor_rule() {
   fi
 }
 
-echo "    Configuring Cloud Armor rules (Rate Limit + OWASP SQLi/XSS/LFI/RCE/Scanners/Protocol)..."
+echo "    Configuring cost-optimized Cloud Armor rules (2 total rules = lowest monthly rule fee)..."
 # Priority 1000: Basic IP rate limiting (120 req/min per IP -> 429 Too Many Requests)
 upsert_armor_rule 1000 \
   --src-ip-ranges="*" \
@@ -107,36 +107,21 @@ upsert_armor_rule 1000 \
   --enforce-on-key=IP \
   --description="Basic IP rate limiting (120 req/min)"
 
-# Priority 2000-2005: Preconfigured OWASP ModSecurity CRS rules (basic protection)
+# Priority 2000: Single combined OWASP ModSecurity CRS rule (SQLi, XSS, LFI, RCE, Scanners, Protocol)
+# Combining into 1 CEL rule saves $5/month vs 6 separate rules with identical protection!
 upsert_armor_rule 2000 \
-  --expression="evaluatePreconfiguredExpr('sqli-v33-stable')" \
+  --expression="evaluatePreconfiguredExpr('sqli-v33-stable') || evaluatePreconfiguredExpr('xss-v33-stable') || evaluatePreconfiguredExpr('lfi-v33-stable') || evaluatePreconfiguredExpr('rce-v33-stable') || evaluatePreconfiguredExpr('scannerdetection-v33-stable') || evaluatePreconfiguredExpr('protocolattack-v33-stable')" \
   --action=deny-403 \
-  --description="Block SQL Injection (OWASP)"
+  --description="Combined OWASP WAF (SQLi/XSS/LFI/RCE/Scanners/Protocol)"
 
-upsert_armor_rule 2001 \
-  --expression="evaluatePreconfiguredExpr('xss-v33-stable')" \
-  --action=deny-403 \
-  --description="Block Cross-Site Scripting (OWASP)"
-
-upsert_armor_rule 2002 \
-  --expression="evaluatePreconfiguredExpr('lfi-v33-stable')" \
-  --action=deny-403 \
-  --description="Block Local File Inclusion (OWASP)"
-
-upsert_armor_rule 2003 \
-  --expression="evaluatePreconfiguredExpr('rce-v33-stable')" \
-  --action=deny-403 \
-  --description="Block Remote Code Execution (OWASP)"
-
-upsert_armor_rule 2004 \
-  --expression="evaluatePreconfiguredExpr('scannerdetection-v33-stable')" \
-  --action=deny-403 \
-  --description="Block Automated Vulnerability Scanners"
-
-upsert_armor_rule 2005 \
-  --expression="evaluatePreconfiguredExpr('protocolattack-v33-stable')" \
-  --action=deny-403 \
-  --description="Block HTTP Protocol Attacks"
+# Clean up any legacy split rules (2001-2005) if present from an earlier run to avoid extra per-rule charges
+for OLD_PRIO in 2001 2002 2003 2004 2005; do
+  if gcloud compute security-policies rules describe "${OLD_PRIO}" \
+    --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud compute security-policies rules delete "${OLD_PRIO}" \
+      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" --quiet >/dev/null || true
+  fi
+done
 
 echo "==> [4/7] Creating Serverless NEG '${NEG_NAME}' targeting Cloud Run '${SERVICE_NAME}'..."
 if gcloud compute network-endpoint-groups describe "${NEG_NAME}" \

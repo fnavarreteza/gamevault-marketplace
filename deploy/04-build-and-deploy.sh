@@ -79,8 +79,9 @@ gcloud run deploy "${SERVICE_NAME}" \
   --cpu=1 \
   --memory=512Mi \
   --cpu-throttling \
+  --no-cpu-boost \
   --min-instances=0 \
-  --max-instances=5 \
+  --max-instances=3 \
   --concurrency=80 \
   --timeout=60 \
   "${RUNTIME_ENV_ARGS[@]}"

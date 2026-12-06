@@ -73,12 +73,27 @@ LB_IP="$(gcloud compute addresses describe "${IP_NAME}" --global --project="${PR
 echo "    Load Balancer Static IP: ${LB_IP}"
 
 echo "==> [3/7] Creating Cloud Armor Basic Security Policy '${ARMOR_POLICY}'..."
+ARMOR_ENABLED="true"
 if gcloud compute security-policies describe "${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
   echo "    Security policy '${ARMOR_POLICY}' already exists. Ensuring rules..."
 else
-  gcloud compute security-policies create "${ARMOR_POLICY}" \
+  if ! ARMOR_ERR="$(gcloud compute security-policies create "${ARMOR_POLICY}" \
     --description="Basic OWASP WAF & rate-limiting policy for Maso games Marketplace" \
-    --project="${PROJECT_ID}"
+    --project="${PROJECT_ID}" 2>&1)"; then
+    if echo "${ARMOR_ERR}" | grep -qi "SECURITY_POLICIES"; then
+      ARMOR_ENABLED="false"
+      echo ""
+      echo "⚠️  Cloud Armor skipped for now: your GCP project currently has quota SECURITY_POLICIES = 0."
+      echo "   Request a quota increase (0 -> 2) here:"
+      echo "   https://console.cloud.google.com/iam-admin/quotas?project=${PROJECT_ID}"
+      echo "   (Filter by metric: compute.googleapis.com/security_policies)"
+      echo "   Continuing Load Balancer + HTTPS setup now — re-run this script once approved to attach Cloud Armor!"
+      echo ""
+    else
+      echo "${ARMOR_ERR}"
+      exit 1
+    fi
+  fi
 fi
 
 # Helper to create or update a Cloud Armor rule idempotently
@@ -95,33 +110,34 @@ upsert_armor_rule() {
   fi
 }
 
-echo "    Configuring cost-optimized Cloud Armor rules (2 total rules = lowest monthly rule fee)..."
-# Priority 1000: Basic IP rate limiting (120 req/min per IP -> 429 Too Many Requests)
-upsert_armor_rule 1000 \
-  --src-ip-ranges="*" \
-  --action=throttle \
-  --rate-limit-threshold-count=120 \
-  --rate-limit-threshold-interval-sec=60 \
-  --conform-action=allow \
-  --exceed-action=deny-429 \
-  --enforce-on-key=IP \
-  --description="Basic IP rate limiting (120 req/min)"
+if [[ "${ARMOR_ENABLED}" == "true" ]]; then
+  echo "    Configuring cost-optimized Cloud Armor rules (2 total rules = lowest monthly rule fee)..."
+  # Priority 1000: Basic IP rate limiting (120 req/min per IP -> 429 Too Many Requests)
+  upsert_armor_rule 1000 \
+    --src-ip-ranges="*" \
+    --action=throttle \
+    --rate-limit-threshold-count=120 \
+    --rate-limit-threshold-interval-sec=60 \
+    --conform-action=allow \
+    --exceed-action=deny-429 \
+    --enforce-on-key=IP \
+    --description="Basic IP rate limiting (120 req/min)"
 
-# Priority 2000: Single combined OWASP ModSecurity CRS rule (SQLi, XSS, LFI, RCE, Scanners, Protocol)
-# Combining into 1 CEL rule saves $5/month vs 6 separate rules with identical protection!
-upsert_armor_rule 2000 \
-  --expression="evaluatePreconfiguredExpr('sqli-v33-stable') || evaluatePreconfiguredExpr('xss-v33-stable') || evaluatePreconfiguredExpr('lfi-v33-stable') || evaluatePreconfiguredExpr('rce-v33-stable') || evaluatePreconfiguredExpr('scannerdetection-v33-stable') || evaluatePreconfiguredExpr('protocolattack-v33-stable')" \
-  --action=deny-403 \
-  --description="Combined OWASP WAF (SQLi/XSS/LFI/RCE/Scanners/Protocol)"
+  # Priority 2000: Single combined OWASP ModSecurity CRS rule (SQLi, XSS, LFI, RCE, Scanners, Protocol)
+  upsert_armor_rule 2000 \
+    --expression="evaluatePreconfiguredExpr('sqli-v33-stable') || evaluatePreconfiguredExpr('xss-v33-stable') || evaluatePreconfiguredExpr('lfi-v33-stable') || evaluatePreconfiguredExpr('rce-v33-stable') || evaluatePreconfiguredExpr('scannerdetection-v33-stable') || evaluatePreconfiguredExpr('protocolattack-v33-stable')" \
+    --action=deny-403 \
+    --description="Combined OWASP WAF (SQLi/XSS/LFI/RCE/Scanners/Protocol)"
 
-# Clean up any legacy split rules (2001-2005) if present from an earlier run to avoid extra per-rule charges
-for OLD_PRIO in 2001 2002 2003 2004 2005; do
-  if gcloud compute security-policies rules describe "${OLD_PRIO}" \
-    --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
-    gcloud compute security-policies rules delete "${OLD_PRIO}" \
-      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" --quiet >/dev/null || true
-  fi
-done
+  # Clean up any legacy split rules (2001-2005) if present from an earlier run to avoid extra per-rule charges
+  for OLD_PRIO in 2001 2002 2003 2004 2005; do
+    if gcloud compute security-policies rules describe "${OLD_PRIO}" \
+      --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+      gcloud compute security-policies rules delete "${OLD_PRIO}" \
+        --security-policy="${ARMOR_POLICY}" --project="${PROJECT_ID}" --quiet >/dev/null || true
+    fi
+  done
+fi
 
 echo "==> [4/7] Creating Serverless NEG '${NEG_NAME}' targeting Cloud Run '${SERVICE_NAME}'..."
 if gcloud compute network-endpoint-groups describe "${NEG_NAME}" \
@@ -156,11 +172,13 @@ if ! gcloud compute backend-services describe "${BACKEND_NAME}" --global --proje
     --project="${PROJECT_ID}"
 fi
 
-# Attach Cloud Armor Security Policy to Backend Service
-gcloud compute backend-services update "${BACKEND_NAME}" \
-  --global \
-  --security-policy="${ARMOR_POLICY}" \
-  --project="${PROJECT_ID}"
+# Attach Cloud Armor Security Policy to Backend Service (if quota allowed creation)
+if [[ "${ARMOR_ENABLED}" == "true" ]]; then
+  gcloud compute backend-services update "${BACKEND_NAME}" \
+    --global \
+    --security-policy="${ARMOR_POLICY}" \
+    --project="${PROJECT_ID}"
+fi
 
 echo "==> [6/7] Configuring URL Map, Proxies, SSL Certificate & Forwarding Rules..."
 if ! gcloud compute url-maps describe "${URL_MAP_NAME}" --global --project="${PROJECT_ID}" >/dev/null 2>&1; then

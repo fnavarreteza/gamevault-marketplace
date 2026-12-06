@@ -38,56 +38,56 @@ export function Navbar({ locale }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-vault-border bg-vault-bg/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-24 sm:h-28 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
           href="/es"
-          className="flex items-center gap-3 text-white hover:opacity-90 transition"
+          className="flex items-center gap-3.5 sm:gap-4 text-white hover:opacity-90 transition"
         >
           <img
             src="/logo.webp"
             alt={dict.brand.name}
-            className="h-11 w-11 rounded-lg object-cover border border-vault-border bg-vault-bg shadow-md"
+            className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl object-cover border-2 border-vault-border bg-vault-bg shadow-lg"
           />
           <div className="leading-tight">
-            <span className="text-lg font-extrabold tracking-tight">
+            <span className="text-2xl sm:text-4xl font-black tracking-tight">
               <span className="text-red-600">Maso</span>{' '}
-              <span className="text-black drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)]">
-                games
+              <span className="text-black drop-shadow-[0_1px_2px_rgba(255,255,255,0.55)]">
+                Games
               </span>
             </span>
-            <span className="hidden sm:block text-[11px] text-slate-400">
+            <span className="hidden sm:block text-xs sm:text-sm font-medium text-slate-400 mt-0.5">
               {dict.brand.tagline}
             </span>
           </div>
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden md:flex items-center gap-2">
           <Link
             href="/es"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-200 hover:bg-vault-card hover:text-white transition"
+            className="rounded-lg px-3.5 py-2.5 text-base font-semibold text-slate-200 hover:bg-vault-card hover:text-white transition"
           >
             {dict.nav.marketplace}
           </Link>
           <Link
             href="/es?type=AUCTION"
-            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-amber-300 hover:bg-vault-card transition"
+            className="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-base font-semibold text-amber-300 hover:bg-vault-card transition"
           >
-            <Gavel className="h-4 w-4" />
+            <Gavel className="h-5 w-5" />
             {dict.nav.auctions}
           </Link>
           <Link
             href="/es?type=BUY_NOW"
-            className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-emerald-300 hover:bg-vault-card transition"
+            className="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-base font-semibold text-emerald-300 hover:bg-vault-card transition"
           >
-            <ShoppingBag className="h-4 w-4" />
+            <ShoppingBag className="h-5 w-5" />
             {dict.nav.buyNow}
           </Link>
         </nav>
 
         {/* Right Controls */}
-        <div className="hidden md:flex items-center gap-2.5">
+        <div className="hidden md:flex items-center gap-3">
           {/* Light / Dark Theme Toggle */}
           <button
             type="button"
@@ -98,32 +98,32 @@ export function Navbar({ locale }: NavbarProps) {
                 : 'Cambiar a tema claro'
             }
             aria-label="Cambiar Tema"
-            className="rounded-lg border border-vault-border bg-vault-surface p-2 text-slate-300 hover:border-red-500 transition"
+            className="rounded-lg border border-vault-border bg-vault-surface p-2.5 text-slate-300 hover:border-red-500 transition"
           >
             {theme === 'light' ? (
-              <Moon className="h-4 w-4 text-slate-700" />
+              <Moon className="h-5 w-5 text-slate-700" />
             ) : (
-              <Sun className="h-4 w-4 text-amber-300" />
+              <Sun className="h-5 w-5 text-amber-300" />
             )}
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {isAdmin && (
                 <Link
                   href="/es/admin"
-                  className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-sm font-medium text-red-300 hover:bg-red-500/25 transition"
+                  className="flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/15 px-3.5 py-2 text-base font-semibold text-red-300 hover:bg-red-500/25 transition"
                 >
-                  <ShieldCheck className="h-4 w-4" />
+                  <ShieldCheck className="h-5 w-5" />
                   {dict.nav.admin}
                 </Link>
               )}
               <Link
                 href="/es/account"
-                className="flex items-center gap-1.5 rounded-lg border border-vault-border bg-vault-surface px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-vault-card transition"
+                className="flex items-center gap-2 rounded-lg border border-vault-border bg-vault-surface px-3.5 py-2 text-base font-semibold text-slate-200 hover:bg-vault-card transition"
               >
-                <User className="h-4 w-4 text-slate-400" />
-                <span className="max-w-[110px] truncate">
+                <User className="h-5 w-5 text-slate-400" />
+                <span className="max-w-[130px] truncate">
                   {profile?.displayName || dict.nav.account}
                 </span>
               </Link>
@@ -131,15 +131,15 @@ export function Navbar({ locale }: NavbarProps) {
                 type="button"
                 onClick={handleSignOut}
                 title={dict.nav.signOut}
-                className="rounded-lg border border-vault-border p-2 text-slate-400 hover:bg-vault-card hover:text-rose-400 transition"
+                className="rounded-lg border border-vault-border p-2.5 text-slate-400 hover:bg-vault-card hover:text-rose-400 transition"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-5 w-5" />
               </button>
             </div>
           ) : (
             <Link
               href="/es/auth"
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 transition shadow-sm"
+              className="rounded-lg bg-red-600 px-5 py-2.5 text-base font-bold text-white hover:bg-red-500 transition shadow-sm"
             >
               {dict.nav.signIn}
             </Link>

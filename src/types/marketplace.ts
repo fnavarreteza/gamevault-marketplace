@@ -215,9 +215,9 @@ export const DEFAULT_CATEGORIES: Category[] = [
 export const DEFAULT_STORES: Store[] = [
   {
     id: 'maso-games-central',
-    name: 'Maso games Central',
+    name: 'Maso Games Central',
     location: 'Santiago, Chile',
-    description: 'Tienda principal oficial de Maso games',
+    description: 'Tienda principal oficial de Maso Games',
     active: true,
     createdAt: 0,
   },

@@ -20,7 +20,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "=============================================================================="
-echo "  PHASE 1 — Deploy Maso games Publicly on Google Cloud Run (Scale-to-Zero)"
+echo "  PHASE 1 — Deploy Maso Games Publicly on Google Cloud Run (Scale-to-Zero)"
 echo "=============================================================================="
 
 if [[ ! -f "${SCRIPT_DIR}/config.env" ]]; then

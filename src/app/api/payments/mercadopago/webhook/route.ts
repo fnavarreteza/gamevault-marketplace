@@ -246,7 +246,7 @@ export async function POST(request: Request) {
                 itemTitle:
                   fsStr(of.listingTitle?.mapValue?.fields?.es) ||
                   fsStr(of.listingTitle?.mapValue?.fields?.en) ||
-                  'Artículo Maso games',
+                  'Artículo Maso Games',
                 quantity: qty,
                 totalAmountClp: fsNum(of.totalAmount),
                 buyerName: fsStr(of.buyerName) || 'Comprador',

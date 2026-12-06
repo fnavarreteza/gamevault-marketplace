@@ -80,7 +80,7 @@ if gcloud dns managed-zones describe "${DNS_ZONE_NAME}" --project="${PROJECT_ID}
   echo "    Cloud DNS zone '${DNS_ZONE_NAME}' already exists."
 else
   gcloud dns managed-zones create "${DNS_ZONE_NAME}" \
-    --description="Public DNS zone for Maso games Marketplace (${ROOT_DOMAIN})" \
+    --description="Public DNS zone for Maso Games Marketplace (${ROOT_DOMAIN})" \
     --dns-name="${ROOT_DOMAIN}." \
     --visibility=public \
     --project="${PROJECT_ID}"

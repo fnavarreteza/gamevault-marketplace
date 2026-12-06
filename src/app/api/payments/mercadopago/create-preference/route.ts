@@ -89,7 +89,7 @@ export async function POST(request: Request) {
     const titleEs =
       readString(f.title?.mapValue?.fields?.es) ||
       readString(f.title?.mapValue?.fields?.en) ||
-      'Artículo Maso games';
+      'Artículo Maso Games';
     const titleEn = readString(f.title?.mapValue?.fields?.en) || titleEs;
     const firstImage = readString(f.images?.arrayValue?.values?.[0]);
 

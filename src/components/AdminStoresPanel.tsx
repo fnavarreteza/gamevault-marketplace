@@ -149,7 +149,7 @@ export function AdminStoresPanel({ listings }: AdminStoresPanelProps) {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ej. Maso games Providencia"
+            placeholder="ej. Maso Games Providencia"
             className="w-full rounded-xl border border-vault-border bg-vault-bg px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
           />
         </div>

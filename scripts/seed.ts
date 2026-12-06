@@ -1,5 +1,5 @@
 /**
- * Seed script for Maso games Marketplace.
+ * Seed script for Maso Games Marketplace.
  * Populates Firestore with 6 bilingual sample listings (3 Direct Sales, 3 Live Auctions)
  * plus initial anonymized bid history for the auctions.
  *

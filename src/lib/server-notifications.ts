@@ -99,7 +99,7 @@ export async function sendPurchaseNotificationEmails(params: {
   // 1. Send directly via Resend API if RESEND_API_KEY is configured
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
-    process.env.NOTIFICATION_FROM_EMAIL?.trim() || 'Maso games <onboarding@resend.dev>';
+    process.env.NOTIFICATION_FROM_EMAIL?.trim() || 'Maso Games <onboarding@resend.dev>';
 
   if (resendApiKey) {
     try {

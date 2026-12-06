@@ -1,4 +1,4 @@
-# Cloud Build configuration for Maso games Marketplace (Cloud Run standalone container)
+# Cloud Build configuration for Maso Games Marketplace (Cloud Run standalone container)
 # Works identically from Windows PowerShell, macOS, and Linux via --substitutions.
 steps:
   - name: 'gcr.io/cloud-builders/docker'

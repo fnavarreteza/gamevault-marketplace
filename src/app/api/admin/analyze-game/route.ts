@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         ? body.mimeType
         : 'image/jpeg';
 
-    const prompt = `You are a video game collector and e-commerce catalog expert for "Maso games".
+    const prompt = `You are a video game collector and e-commerce catalog expert for "Maso Games".
 Analyze this photo of a video game, console, or gaming accessory${
       body.hint ? ` (Admin hint: "${body.hint}")` : ''
     }.

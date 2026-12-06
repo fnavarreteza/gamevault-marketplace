@@ -1,6 +1,6 @@
 {
-  "name": "Maso games — Marketplace & Mobile Admin",
-  "short_name": "Maso games",
+  "name": "Maso Games — Marketplace & Mobile Admin",
+  "short_name": "Maso Games",
   "description": "Video game marketplace, live auctions, and mobile admin photo lister with PriceCharting reference prices.",
   "start_url": "/es/admin/mobile",
   "display": "standalone",

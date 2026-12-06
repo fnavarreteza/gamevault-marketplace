@@ -327,7 +327,7 @@ export function MobileAdminScannerClient({ locale }: { locale: Locale }) {
         status: 'ACTIVE' as const,
         sellerId: user?.uid ?? 'admin',
         storeId: selectedStore?.id ?? 'maso-games-central',
-        storeName: selectedStore?.name ?? 'Maso games Central',
+        storeName: selectedStore?.name ?? 'Maso Games Central',
       };
 
       const specificPayload =

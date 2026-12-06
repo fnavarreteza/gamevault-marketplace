@@ -1,6 +1,6 @@
-# Maso games — Step-by-Step Google Cloud & Firebase Deployment Guide
+# Maso Games — Step-by-Step Google Cloud & Firebase Deployment Guide
 
-This guide deploys **Maso games** on a **100% serverless, scale-to-zero** Google Cloud architecture organized into **3 distinct deployment phases**:
+This guide deploys **Maso Games** on a **100% serverless, scale-to-zero** Google Cloud architecture organized into **3 distinct deployment phases**:
 
 1. **Phase 1 — Public Cloud Run Deployment (`./deploy/phase1-deploy-public-cloudrun.sh`):** Provisions GCP, Firebase, Firestore, Artifact Registry, least-privilege Service Accounts, seeds data, builds the container, and exposes the app publicly on Cloud Run (`--ingress=all`, `$0` idle cost).
 2. **Phase 2 — Regional External Load Balancer + Domain + Cloud Armor (`./deploy/phase2-regional-lb-domain-armor.sh <domain>`):** Migrates Cloud Run behind a Regional External Application Load Balancer (`EXTERNAL_MANAGED`, `STANDARD` tier), Cloud DNS, Regional Certificate Manager HTTPS SSL, and Regional Cloud Armor WAF, locking Cloud Run ingress to `internal-and-cloud-load-balancing`.
@@ -70,7 +70,7 @@ gcloud auth login
 gcloud auth application-default login
 
 # Create project (skip if already created)
-gcloud projects create $PROJECT_ID --name="Maso games Marketplace"
+gcloud projects create $PROJECT_ID --name="Maso Games Marketplace"
 gcloud config set project $PROJECT_ID
 
 # Link billing account (required for Cloud Run, Artifact Registry, and Firebase Storage)
@@ -98,7 +98,7 @@ export AR_REPO="maso-games-repo"
 gcloud auth login
 gcloud auth application-default login
 
-gcloud projects create "$PROJECT_ID" --name="Maso games Marketplace"
+gcloud projects create "$PROJECT_ID" --name="Maso Games Marketplace"
 gcloud config set project "$PROJECT_ID"
 
 gcloud billing accounts list
@@ -210,7 +210,7 @@ npm run seed
 gcloud artifacts repositories create "$AR_REPO" \
   --repository-format=docker \
   --location="$REGION" \
-  --description="Maso games Marketplace Docker images"
+  --description="Maso Games Marketplace Docker images"
 ```
 *(In PowerShell, replace `\` line continuations with backticks `` ` `` or run on one line.)*
 

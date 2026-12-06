@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       recipients: emails,
       payload: {
         orderId: `test_${Date.now().toString().slice(-6)}`,
-        itemTitle: 'Correo de Prueba — Maso games Logística',
+        itemTitle: 'Correo de Prueba — Maso Games Logística',
         quantity: 1,
         totalAmountClp: 49990,
         buyerName: 'Cliente de Prueba',

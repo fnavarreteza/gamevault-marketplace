@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Step 9: End-to-End Production Readiness Check for Maso games Marketplace
+# Step 9: End-to-End Production Readiness Check for Maso Games Marketplace
 # Verifies GCP, Firestore, Cloud Run, Secrets, Load Balancer, Cloud Armor,
 # Cloud DNS, Google-Managed SSL Certificate, Firebase Auth, and /api/health.
 #
@@ -41,7 +41,7 @@ warn() { echo "  ⚠️  $1"; WARN=$((WARN + 1)); }
 fail() { echo "  ❌ $1"; FAIL=$((FAIL + 1)); }
 
 echo "=============================================================================="
-echo "  Maso games — Production Readiness Verification"
+echo "  Maso Games — Production Readiness Verification"
 echo "  Project: ${PROJECT_ID:-<unset>} | Region: ${REGION} | Service: ${SERVICE_NAME}"
 echo "=============================================================================="
 

@@ -173,7 +173,7 @@ export function ListingFormModal({
         status: initialListing?.status ?? ('ACTIVE' as const),
         sellerId,
         storeId: selectedStore?.id ?? 'maso-games-central',
-        storeName: selectedStore?.name ?? 'Maso games Central',
+        storeName: selectedStore?.name ?? 'Maso Games Central',
       };
 
       const typeSpecificPayload =

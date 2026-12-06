@@ -27,7 +27,7 @@ if gcloud projects describe "${PROJECT_ID}" >/dev/null 2>&1; then
   echo "    Project '${PROJECT_ID}' already exists."
 else
   echo "    Creating project '${PROJECT_ID}'..."
-  gcloud projects create "${PROJECT_ID}" --name="Maso games Marketplace"
+  gcloud projects create "${PROJECT_ID}" --name="Maso Games Marketplace"
 fi
 
 gcloud config set project "${PROJECT_ID}"
@@ -67,7 +67,7 @@ if gcloud iam service-accounts describe "${RUN_SA_EMAIL}" --project="${PROJECT_I
   echo "    Service account '${RUN_SA_EMAIL}' already exists."
 else
   gcloud iam service-accounts create "${RUN_SA_NAME}" \
-    --display-name="Maso games Cloud Run Runtime SA (Least Privilege)" \
+    --display-name="Maso Games Cloud Run Runtime SA (Least Privilege)" \
     --project="${PROJECT_ID}"
 fi
 
@@ -85,7 +85,7 @@ if gcloud iam service-accounts describe "${BUILD_SA_EMAIL}" --project="${PROJECT
   echo "    Build service account '${BUILD_SA_EMAIL}' already exists."
 else
   gcloud iam service-accounts create "${BUILD_SA_NAME}" \
-    --display-name="Maso games Cloud Build SA (Least Privilege)" \
+    --display-name="Maso Games Cloud Build SA (Least Privilege)" \
     --project="${PROJECT_ID}"
 fi
 
@@ -116,7 +116,7 @@ else
   gcloud artifacts repositories create "${AR_REPO}" \
     --repository-format=docker \
     --location="${REGION}" \
-    --description="Maso games Marketplace Docker images" \
+    --description="Maso Games Marketplace Docker images" \
     --project="${PROJECT_ID}"
 fi
 

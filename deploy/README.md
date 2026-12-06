@@ -1,6 +1,6 @@
 # Google Cloud Shell — 3-Phase Automated Deployment
 
-Run these scripts directly inside **Google Cloud Shell** (pre-authenticated with `gcloud`, `node`, `npm`, `git`, and `jq`) to deploy and operate **Maso games** across **3 clean phases**.
+Run these scripts directly inside **Google Cloud Shell** (pre-authenticated with `gcloud`, `node`, `npm`, `git`, and `jq`) to deploy and operate **Maso Games** across **3 clean phases**.
 
 ---
 

@@ -112,7 +112,7 @@ else
   if ! ARMOR_ERR="$(gcloud compute security-policies create "${ARMOR_POLICY}" \
     --type=CLOUD_ARMOR \
     --region="${REGION}" \
-    --description="Basic Regional OWASP WAF & rate-limiting policy for Maso games" \
+    --description="Basic Regional OWASP WAF & rate-limiting policy for Maso Games" \
     --project="${PROJECT_ID}" 2>&1)"; then
     if echo "${ARMOR_ERR}" | grep -qi "SECURITY_POLICIES"; then
       ARMOR_ENABLED="false"
